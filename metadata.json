@@ -1,0 +1,6 @@
+{
+  "name": "Taxi Dispečink PRO",
+  "description": "Profesionální dispečerský systém pro řízení taxi flotily, zakázek a řidičů v reálném čase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

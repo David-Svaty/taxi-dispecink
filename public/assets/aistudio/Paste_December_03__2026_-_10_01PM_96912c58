@@ -1,0 +1,3784 @@
+<!DOCTYPE html>
+<html lang="cs" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Taxi Dispečink PRO</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    html {
+      height: auto;
+      min-height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    body {
+      height: auto;
+      min-height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #070b12;
+      background-image:
+        radial-gradient(ellipse 75% 50% at 10% -6%, rgba(245, 158, 11, 0.085), transparent 62%),
+        radial-gradient(ellipse 68% 48% at 92% 4%, rgba(56, 189, 248, 0.08), transparent 60%),
+        radial-gradient(ellipse 55% 42% at 50% 100%, rgba(96, 165, 250, 0.045), transparent 65%),
+        linear-gradient(to right, rgba(148, 163, 184, 0.032) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.032) 1px, transparent 1px);
+      background-size: auto, auto, auto, 32px 32px, 32px 32px;
+      background-attachment: fixed;
+      color: #f1f5f9;
+    }
+
+    .dispatch-panel {
+      background: linear-gradient(180deg, rgba(17, 26, 45, 0.94) 0%, rgba(13, 20, 34, 0.96) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow:
+        0 20px 45px -24px rgba(2, 6, 17, 0.85),
+        inset 0 1px 0 0 rgba(241, 245, 249, 0.04);
+    }
+
+    /* Barevná záře celé karty řidiče podle jeho aktuálního stavu */
+    .driver-status-glow-free {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.19) 0%, rgba(11, 26, 26, 0.96) 100%);
+      border: 1px solid rgba(16, 185, 129, 0.52);
+      box-shadow:
+        0 0 24px -6px rgba(16, 185, 129, 0.34),
+        inset 0 1px 0 0 rgba(16, 185, 129, 0.18);
+    }
+
+    .driver-status-glow-busy {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.21) 0%, rgba(28, 21, 10, 0.96) 100%);
+      border: 1px solid rgba(245, 158, 11, 0.56);
+      box-shadow:
+        0 0 24px -6px rgba(245, 158, 11, 0.36),
+        inset 0 1px 0 0 rgba(245, 158, 11, 0.2);
+    }
+
+    .driver-status-glow-break {
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.21) 0%, rgba(29, 12, 16, 0.96) 100%);
+      border: 1px solid rgba(239, 68, 68, 0.56);
+      box-shadow:
+        0 0 24px -6px rgba(239, 68, 68, 0.36),
+        inset 0 1px 0 0 rgba(239, 68, 68, 0.2);
+    }
+
+    /* Odlišení aktivně vybraného řidiče v tomto zařízení */
+    .driver-card-selected {
+      ring: 2px solid #38bdf8;
+      box-shadow:
+        0 0 0 2px rgba(56, 189, 248, 0.45),
+        0 14px 30px -14px rgba(56, 189, 248, 0.32);
+    }
+
+    .dispatch-order-highlight {
+      border-color: rgba(56, 189, 248, 0.48) !important;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.18), 0 14px 32px -18px rgba(56, 189, 248, 0.25);
+    }
+
+    .tabular-nums-ui {
+      font-variant-numeric: tabular-nums;
+    }
+
+    ::-webkit-scrollbar {
+      width: 9px;
+      height: 9px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #070b12;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    @keyframes toastEnter {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .toast-enter {
+      animation: toastEnter 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen overflow-x-hidden overflow-y-auto text-[#f1f5f9] antialiased selection:bg-amber-400 selection:text-slate-950">
+
+  <!-- Přihlašovací obrazovka -->
+  <section id="loginScreen" class="min-h-screen flex items-center justify-center p-4 sm:p-6 relative">
+    <div class="pointer-events-none fixed -top-36 -left-36 w-[28rem] h-[28rem] rounded-full bg-amber-500/[0.07] blur-3xl"></div>
+    <div class="pointer-events-none fixed -bottom-36 -right-36 w-[28rem] h-[28rem] rounded-full bg-sky-400/[0.07] blur-3xl"></div>
+
+    <div class="w-full max-w-lg rounded-3xl dispatch-panel backdrop-blur-xl p-6 sm:p-8 relative z-10 space-y-5">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-black text-lg flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+          TX
+        </div>
+        <div>
+          <span class="inline-flex items-center rounded-full bg-amber-400/12 border border-amber-400/30 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-amber-300 mb-1">
+            Dispečerský terminál
+          </span>
+          <h1 class="text-2xl font-black tracking-tight text-[#f1f5f9]">TAXI DISPEČINK PRO</h1>
+          <p class="text-xs text-[#94a3b8]">Vyberte řidiče ze seznamu nebo zadejte jméno a heslo</p>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#94a3b8]">
+            Řidiči v systému (kliknutím vyberete)
+          </span>
+          <span id="loginDriverCountBadge" class="text-[11px] font-bold text-[#38bdf8]"></span>
+        </div>
+        <div id="loginDriverPickerList" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-0.5"></div>
+      </div>
+
+      <form id="loginForm" class="space-y-4 pt-2 border-t border-slate-800/80" novalidate>
+        <div>
+          <label for="loginUserInput" class="block text-xs font-bold uppercase tracking-wider text-[#cbd5e1] mb-1.5">
+            Vybraný / zadaný řidič
+          </label>
+          <input
+            id="loginUserInput"
+            type="text"
+            list="registeredMembersDatalist"
+            autocomplete="username"
+            placeholder="Klikněte na řidiče výše nebo napište jméno"
+            class="w-full rounded-2xl border border-slate-700/80 bg-[#0d1422] px-4 py-3 text-sm font-bold text-[#f1f5f9] placeholder-[#64748b] focus:border-amber-400 focus:outline-none transition"
+          />
+          <datalist id="registeredMembersDatalist"></datalist>
+        </div>
+
+        <div>
+          <label for="loginPasswordInput" class="block text-xs font-bold uppercase tracking-wider text-[#cbd5e1] mb-1.5">
+            Přístupové heslo
+          </label>
+          <div class="relative">
+            <input
+              id="loginPasswordInput"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Zadejte přístupové heslo"
+              class="w-full rounded-2xl border border-slate-700/80 bg-[#0d1422] px-4 py-3 pr-12 text-sm font-semibold text-[#f1f5f9] placeholder-[#64748b] focus:border-amber-400 focus:outline-none transition"
+            />
+            <button
+              type="button"
+              id="toggleLoginPasswordBtn"
+              title="Zobrazit nebo skrýt heslo"
+              aria-label="Zobrazit nebo skrýt heslo"
+              class="absolute right-3 top-1/2 -translate-y-1/2 rounded-xl p-1.5 text-[#94a3b8] hover:bg-[#152036] hover:text-[#f1f5f9] transition cursor-pointer"
+            >
+              👁
+            </button>
+          </div>
+        </div>
+
+        <div id="loginErrorBox" class="hidden rounded-2xl border border-[#ef4444]/45 bg-[#ef4444]/15 px-3.5 py-2.5 text-xs font-semibold text-rose-200"></div>
+
+        <button
+          type="submit"
+          class="w-full rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 px-5 py-3.5 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 transition active:scale-[0.99] cursor-pointer"
+        >
+          Přihlásit se do dispečinku
+        </button>
+
+        <div class="pt-3 border-t border-slate-800/80 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="inviteDriverInput" class="text-[11px] font-bold uppercase tracking-wider text-[#94a3b8]">
+              Pozvánka k přihlášení přes řidiče
+            </label>
+            <span id="loginInviteStatus" class="hidden text-[11px] font-bold text-[#10b981]">
+              Odkaz pozvánky zkopírován
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input
+              id="inviteDriverInput"
+              type="text"
+              list="registeredMembersDatalist"
+              placeholder="Vybraný řidič pro pozvánku"
+              aria-label="Řidič pro pozvánku"
+              class="flex-1 min-w-0 rounded-xl border border-slate-700/80 bg-[#0d1422] px-3 py-2 text-xs font-bold text-[#f1f5f9] placeholder-[#64748b] focus:border-[#38bdf8] focus:outline-none"
+            />
+            <button
+              type="button"
+              id="copyLoginInviteBtn"
+              class="rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 px-3.5 py-2 text-xs font-extrabold text-[#38bdf8] transition shrink-0 cursor-pointer"
+            >
+              📋 Kopírovat pozvánku
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-[#94a3b8]">
+        <span>Vlastní hesla • Profilové fotky</span>
+        <span id="cloudSyncStatusBadge" class="text-[#38bdf8] font-semibold">Firebase živě</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hlavní dispečerská aplikace -->
+  <div id="dispatchApp" class="hidden min-h-screen flex flex-col">
+
+    <!-- Horní lišta -->
+    <header class="sticky top-0 z-30 border-b border-slate-800/85 bg-[#070b12]/88 backdrop-blur-xl">
+      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="headerActiveAvatarWrap" class="shrink-0"></div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-black text-base sm:text-lg tracking-tight text-[#f1f5f9]">TAXI DISPEČINK PRO</span>
+              <span id="liveHeaderBadge" class="inline-flex items-center gap-1.5 rounded-full border border-[#38bdf8]/40 bg-[#38bdf8]/12 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-[#38bdf8]">
+                <span class="w-2 h-2 rounded-full bg-[#38bdf8] animate-pulse"></span>
+                ŽIVĚ
+              </span>
+              <span id="adminHeaderBadge" class="hidden inline-flex items-center rounded-full border border-amber-400/45 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300">
+                ★ SPRÁVCE
+              </span>
+              <span id="liveClockDisplay" class="tabular-nums-ui text-xs font-bold text-[#cbd5e1] bg-[#0d1422] border border-slate-800/90 px-2.5 py-0.5 rounded-lg">
+                --:--:--
+              </span>
+            </div>
+            <p class="text-[11px] text-[#94a3b8] flex items-center gap-2 flex-wrap mt-0.5">
+              <span>Místnost: <strong id="headerRoomName" class="text-[#38bdf8] font-bold">Taxi Tanvald</strong></span>
+              <span class="text-[#64748b]">•</span>
+              <span id="headerActiveMemberText" class="text-[#cbd5e1] font-semibold"></span>
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5 rounded-xl border border-[#38bdf8]/35 bg-[#0d1422] px-2.5 py-1.5">
+            <label for="headerRoomSelect" class="text-[10px] font-extrabold uppercase tracking-wider text-[#38bdf8]">
+              Místnost:
+            </label>
+            <select
+              id="headerRoomSelect"
+              aria-label="Aktivní dispečerská místnost"
+              class="bg-transparent text-xs font-extrabold text-[#f1f5f9] focus:outline-none cursor-pointer"
+            ></select>
+          </div>
+
+          <button
+            type="button"
+            id="toggleSoundHeaderBtn"
+            title="Zapnout nebo ztlumit dvojité cinknutí"
+            class="rounded-xl border border-slate-700/80 bg-[#111a2d] hover:bg-[#152036] px-3 py-2 text-xs font-extrabold text-[#cbd5e1] transition cursor-pointer"
+          >
+            🔔 Zvuk zapnut
+          </button>
+
+          <button
+            type="button"
+            id="openAddMemberModalBtn"
+            class="rounded-xl border border-[#10b981]/40 bg-[#10b981]/12 hover:bg-[#10b981]/20 px-3 py-2 text-xs font-extrabold text-[#10b981] transition cursor-pointer"
+          >
+            + Přihlásit člena
+          </button>
+
+          <button
+            type="button"
+            id="openAdminModalBtn"
+            class="hidden rounded-xl border border-amber-400/45 bg-amber-400/15 hover:bg-amber-400/25 px-3 py-2 text-xs font-extrabold text-amber-300 transition cursor-pointer"
+          >
+            ★ Správa týmu & místností
+          </button>
+
+          <button
+            type="button"
+            id="openSettingsModalBtn"
+            class="rounded-xl border border-slate-700/80 bg-[#111a2d] hover:bg-[#152036] px-3 py-2 text-xs font-extrabold text-[#f1f5f9] transition cursor-pointer"
+          >
+            ⚙ Nastavení
+          </button>
+
+          <button
+            type="button"
+            id="logoutAllBtn"
+            class="rounded-xl border border-[#ef4444]/40 bg-[#ef4444]/12 hover:bg-[#ef4444]/20 px-3 py-2 text-xs font-extrabold text-[#ef4444] transition cursor-pointer"
+          >
+            Odhlásit směnu
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1">
+
+      <!-- Přehledové metriky zakázek a řidičů (bez cen a jízdného) -->
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        <div class="rounded-2xl dispatch-panel p-4 relative overflow-hidden">
+          <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#38bdf8] to-[#60a5fa]"></div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-[#94a3b8]">Zakázky v místnosti</p>
+          <p id="metricOrdersCount" class="tabular-nums-ui text-2xl sm:text-3xl font-black text-[#f1f5f9] mt-1">0</p>
+          <p class="text-[11px] text-[#64748b] mt-1">Všechny záznamy místnosti</p>
+        </div>
+
+        <div class="rounded-2xl dispatch-panel p-4 relative overflow-hidden">
+          <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-400 to-amber-500"></div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-[#94a3b8]">Aktivní zakázky</p>
+          <p id="metricActiveOrdersCount" class="tabular-nums-ui text-2xl sm:text-3xl font-black text-amber-400 mt-1">0</p>
+          <p class="text-[11px] text-[#64748b] mt-1">Nová, přiřazená a na cestě</p>
+        </div>
+
+        <div class="rounded-2xl dispatch-panel p-4 relative overflow-hidden">
+          <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#38bdf8] via-[#60a5fa] to-amber-400"></div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-[#94a3b8]">Přihlášení řidiči</p>
+          <p id="metricLoggedMembersCount" class="tabular-nums-ui text-2xl sm:text-3xl font-black text-[#38bdf8] mt-1">0</p>
+          <p class="text-[11px] text-[#64748b] mt-1">Všichni online napříč zařízeními</p>
+        </div>
+      </section>
+
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+        <!-- Levý sloupec: Nová zakázka a přihlášení řidiči -->
+        <div class="xl:col-span-5 space-y-5">
+
+          <section class="rounded-3xl dispatch-panel p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-lg font-black text-[#f1f5f9] tracking-tight">Nová zakázka</h2>
+                <p class="text-xs text-[#94a3b8]">Zákazník, odkud, kam, řidič, stav a odhad trasy</p>
+              </div>
+            </div>
+
+            <form id="orderForm" class="space-y-3.5" autocomplete="off" novalidate>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div class="sm:col-span-7">
+                  <label for="customerNameInput" class="block text-xs font-bold text-[#cbd5e1] mb-1">
+                    Zákazník (kdo chce jízdu) *
+                  </label>
+                  <input
+                    id="customerNameInput"
+                    type="text"
+                    placeholder="např. Jana Nováková"
+                    class="w-full rounded-2xl border border-slate-700/80 bg-[#0d1422] px-3.5 py-2.5 text-sm font-semibold text-[#f1f5f9] placeholder-[#64748b] focus:border-amber-400 focus:outline-none transition"
+                  />
+                </div>
+                <div class="sm:col-span-5">
+                  <label for="customerPhoneInput" class="block text-xs font-bold text-[#cbd5e1] mb-1">
+                    Telefon / čas
+                  </label>
+                  <input
+                    id="customerPhoneInput"
+                    type="text"
+                    placeholder="např. 777 123 456 / ihned"
+                    class="w-full rounded-2xl border border-slate-700/80 bg-[#0d1422] px-3.5 py-2.5 text-sm font-semibold text-[#f1f5f9] placeholder-[#64748b] focus:border-amber-400 focus:outline-none transition"
+                  />
+                </div>
+              </div>
+
+              <div class="relative">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label for="fromPlaceInput" class="block text-xs font-bold text-[#10b981]">
+                    Odkud (obec / město / adresa vč. č.p.) *
+                  </label>
+                  <span id="fromSuggestStatus" class="text-[10px] font-semibold text-[#64748b]">Našeptávač připraven</span>
+                </div>
+                <input
+                  id="fromPlaceInput"
+                  type="text"
+                  placeholder="např. Velké Hamry 613, Tanvald, Jablonec nad Nisou..."
+                  class="w-full rounded-2xl border border-slate-700/80 bg-[#0d1422] px-3.5 py-2.5 text-sm font-semibold text-[#f1f5f9] placeholder-[#64748b] focus:border-[#10b981] focus:outline-none transition"
+                />
+                <div
+                  id="fromSuggestDropdown"
+                  class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 max-h-60 overflow-y-auto rounded-2xl border border-slate-700/90 bg-[#0d1422] shadow-2xl divide-y divide-slate-800/80"
+                ></div>
+              </div>
+
+              <div class="relative">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label for="toPlaceInput" class="block text-xs font-bold text-[#38bdf8]">
+                    Kam (obec / město / adresa vč. č.p.) *
+                  </label>
+                  <span id="toSuggestStatus" class="text-[10px] font-semibold text-[#64748b]">Našeptávač připraven</span>
+                </div>
+                <input
+                  id="toPlaceInput"
+                  type="text"
+                  placeholder="např. Tanvald, Liberec, Harrachov, Praha..."
+                  class="w-full rounded-2xl border border-slate-700/80 bg-[#0d1422] px-3.5 py-2.5 text-sm font-semibold text-[#f1f5f9] placeholder-[#64748b] focus:border-[#38bdf8] focus:outline-none transition"
+                />
+                <div
+                  id="toSuggestDropdown"
+                  class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 max-h-60 overflow-y-auto rounded-2xl border border-slate-700/90 bg-[#0d1422] shadow-2xl divide-y divide-slate-800/80"
+                ></div>
+              </div>
+
+              <!-- Odhad vzdálenosti a času trasy -->
+              <div class="rounded-2xl border border-slate-800/90 bg-[#0d1422]/95 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">
+                    Odhad trasy
+                  </span>
+                  <span id="calcSourceLabel" class="text-[11px] text-[#94a3b8]">
+                    Vyplňte Odkud a Kam
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label for="orderDistanceKm" class="block text-[11px] font-bold text-[#94a3b8] mb-1">
+                      Vzdálenost (km)
+                    </label>
+                    <input
+                      id="orderDistanceKm"
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      placeholder="0.0"
+                      class="tabular-nums-ui w-full rounded-xl border border-slate-700/80 bg-[#111a2d] px-3 py-2 text-sm font-extrabold text-[#f1f5f9] focus:border-amber-400 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label for="orderDurationMin" class="block text-[11px] font-bold text-[#94a3b8] mb-1">
+                      Odhad času (min)
+                    </label>
+                    <input
+                      id="orderDurationMin"
+                      type="number"
+                      step="1"
+                      min="0"
+                      placeholder="0"
+                      class="tabular-nums-ui w-full rounded-xl border border-slate-700/80 bg-[#111a2d] px-3 py-2 text-sm font-extrabold text-[#38bdf8] focus:border-[#38bdf8] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="orderAssignedSelect" class="block text-xs font-bold text-[#cbd5e1] mb-1">
+                    Řidič (z přihlášených)
+                  </label>
+                  <select
+                    id="orderAssignedSelect"
+                    class="w-full rounded-2xl border border-slate-700/80 bg-[#0d1422] px-3 py-2.5 text-sm font-bold text-[#f1f5f9] focus:border-amber-400 focus:outline-none"
+                  ></select>
+                </div>
+
+                <div>
+                  <label for="orderStatusSelect" class="block text-xs font-bold text-[#cbd5e1] mb-1">
+                    Stav zakázky
+                  </label>
+                  <select
+                    id="orderStatusSelect"
+                    class="w-full rounded-2xl border border-slate-700/80 bg-[#0d1422] px-3 py-2.5 text-sm font-bold text-[#f1f5f9] focus:border-amber-400 focus:outline-none"
+                  >
+                    <option value="new">Nová</option>
+                    <option value="assigned">Přiřazená</option>
+                    <option value="enroute">Na cestě</option>
+                    <option value="done">Dokončená</option>
+                    <option value="cancelled">Zrušená</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label for="orderNoteInput" class="block text-xs font-bold text-[#cbd5e1] mb-1">
+                  Poznámka k jízdě
+                </label>
+                <input
+                  id="orderNoteInput"
+                  type="text"
+                  placeholder="např. zavazadla, spěchá, dětská sedačka..."
+                  class="w-full rounded-2xl border border-slate-700/80 bg-[#0d1422] px-3.5 py-2.5 text-sm font-medium text-[#f1f5f9] placeholder-[#64748b] focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+
+              <div id="orderErrorBox" class="hidden rounded-2xl border border-[#ef4444]/45 bg-[#ef4444]/15 px-3.5 py-2 text-xs font-semibold text-rose-200"></div>
+
+              <button
+                type="submit"
+                class="w-full rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 px-5 py-3.5 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 transition active:scale-[0.99] cursor-pointer"
+              >
+                + Přidat zakázku
+              </button>
+            </form>
+          </section>
+
+          <section class="rounded-3xl dispatch-panel p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 flex-wrap mb-4">
+              <div>
+                <h2 class="text-lg font-black text-[#f1f5f9] tracking-tight">Přihlášení řidiči</h2>
+                <p class="text-xs text-[#94a3b8]">Celá karta svítí podle stavu: Volný, Na cestě, Pauza</p>
+              </div>
+              <button
+                type="button"
+                id="panelAddMemberBtn"
+                class="rounded-xl border border-[#10b981]/40 bg-[#10b981]/12 hover:bg-[#10b981]/20 px-3 py-1.5 text-xs font-extrabold text-[#10b981] transition cursor-pointer"
+              >
+                + Přihlásit dalšího
+              </button>
+            </div>
+
+            <div id="loggedMembersList" class="space-y-3"></div>
+          </section>
+        </div>
+
+        <!-- Pravý sloupec: Přehled zakázek -->
+        <section class="xl:col-span-7 rounded-3xl dispatch-panel p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-lg font-black text-[#f1f5f9] tracking-tight">Přehled zakázek</h2>
+              <p class="text-xs text-[#94a3b8]">Okamžité změny stavů, přiřazování a živá synchronizace</p>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <input
+                id="orderSearchInput"
+                type="search"
+                placeholder="Hledat zákazníka, odkud, kam, řidiče..."
+                class="rounded-xl border border-slate-700/80 bg-[#0d1422] px-3 py-2 text-xs font-semibold text-[#f1f5f9] placeholder-[#64748b] focus:border-amber-400 focus:outline-none w-full sm:w-56"
+              />
+              <button
+                type="button"
+                id="hideFinishedBtn"
+                class="rounded-xl border border-slate-700/80 bg-[#111a2d] hover:bg-[#152036] px-3 py-2 text-xs font-bold text-[#cbd5e1] transition cursor-pointer"
+              >
+                Skrýt dokončené/zrušené
+              </button>
+            </div>
+          </div>
+
+          <div id="statusTabsContainer" class="flex items-center gap-2 flex-wrap mb-4"></div>
+          <div id="ordersListContainer" class="space-y-3"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modální okno: Přihlásit dalšího člena -->
+  <div id="addMemberModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-[#070b12]/80 backdrop-blur-sm p-4">
+    <div class="min-h-full flex items-center justify-center py-4">
+      <div class="w-full max-w-md rounded-3xl dispatch-panel p-6 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3.5">
+          <div>
+            <h3 class="text-lg font-black text-white">Přihlásit dalšího člena</h3>
+            <p class="text-xs text-slate-400">Vyberte řidiče ze seznamu nebo zadejte jméno a heslo</p>
+          </div>
+          <button type="button" id="closeAddMemberModalBtn" class="rounded-xl p-2 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer">
+            ✕
+          </button>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Dostupní řidiči v systému
+          </span>
+          <div id="modalDriverPickerList" class="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto"></div>
+        </div>
+
+        <form id="modalLoginForm" class="space-y-4 pt-1 border-t border-slate-800/80" novalidate>
+          <div>
+            <label for="modalLoginUserInput" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+              Jméno řidiče / člena
+            </label>
+            <input
+              id="modalLoginUserInput"
+              type="text"
+              list="registeredMembersDatalist"
+              placeholder="Vyberte ze seznamu nebo napište jméno"
+              class="w-full rounded-2xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-bold text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="modalLoginPasswordInput" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+              Přístupové heslo
+            </label>
+            <input
+              id="modalLoginPasswordInput"
+              type="password"
+              placeholder="Zadejte přístupové heslo"
+              class="w-full rounded-2xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-semibold text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+            />
+          </div>
+
+          <div id="modalLoginErrorBox" class="hidden rounded-2xl border border-rose-500/40 bg-rose-950/60 px-3.5 py-2 text-xs font-semibold text-rose-200"></div>
+
+          <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
+            <button
+              type="button"
+              id="modalCopyInviteBtn"
+              class="rounded-xl border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 px-3 py-2 text-xs font-extrabold text-sky-300 transition cursor-pointer"
+            >
+              📋 Kopírovat pozvánku
+            </button>
+            <div class="flex items-center gap-2">
+              <button type="button" id="cancelAddMemberModalBtn" class="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs font-bold text-slate-300 transition cursor-pointer">
+                Zrušit
+              </button>
+              <button type="submit" class="rounded-xl bg-emerald-400 hover:bg-emerald-300 px-4 py-2 text-xs font-black text-slate-950 transition cursor-pointer">
+                Přihlásit
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modální okno: Správa týmu a místností -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-sm p-4">
+    <div class="min-h-full flex items-center justify-center py-4">
+      <div class="w-full max-w-2xl rounded-3xl border border-amber-400/35 bg-slate-900 p-6 shadow-2xl space-y-6">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div>
+            <span class="inline-flex items-center rounded-full bg-amber-400/15 border border-amber-400/35 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+              ★ Hlavní správce
+            </span>
+            <h3 class="text-xl font-black text-white mt-1">Správa řidičů a dispečerských místností</h3>
+          </div>
+          <button type="button" id="closeAdminModalBtn" class="rounded-xl p-2 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer">
+            ✕
+          </button>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 space-y-3">
+          <h4 class="text-sm font-black text-emerald-300">Přidat nového řidiče</h4>
+          <form id="adminAddMemberForm" class="space-y-3" novalidate>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="adminNewMemberName" class="block text-xs font-bold text-slate-300 mb-1">
+                  Jméno řidiče *
+                </label>
+                <input
+                  id="adminNewMemberName"
+                  type="text"
+                  placeholder="např. Petr, Honza..."
+                  class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label for="adminNewMemberPassword" class="block text-xs font-bold text-slate-300 mb-1">
+                  Vlastní heslo (nepovinné)
+                </label>
+                <input
+                  id="adminNewMemberPassword"
+                  type="password"
+                  placeholder="Prázdné = výchozí heslo"
+                  class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+              <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer">
+                <input id="adminNewMemberAutoLogin" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-emerald-400 focus:ring-0" />
+                <span>Ihned přihlásit v tomto zařízení</span>
+              </label>
+
+              <button
+                type="submit"
+                class="rounded-xl bg-emerald-400 hover:bg-emerald-300 px-4 py-2 text-xs font-black text-slate-950 transition cursor-pointer"
+              >
+                + Přidat řidiče
+              </button>
+            </div>
+
+            <div id="adminAddMemberError" class="hidden rounded-xl border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-xs font-semibold text-rose-200"></div>
+          </form>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 space-y-2.5">
+          <h4 class="text-sm font-black text-white">Členové týmu</h4>
+          <div id="adminMembersList" class="space-y-2"></div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 space-y-3">
+          <h4 class="text-sm font-black text-sky-300">Dispečerské místnosti</h4>
+          <div class="flex items-center gap-2">
+            <input
+              id="adminCreateRoomInput"
+              type="text"
+              maxlength="40"
+              placeholder="Název nové místnosti (např. Noční směna, Víkend)..."
+              class="flex-1 min-w-0 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none"
+            />
+            <button
+              type="button"
+              id="adminCreateRoomBtn"
+              class="rounded-xl bg-sky-400 hover:bg-sky-300 px-4 py-2 text-xs font-black text-slate-950 transition shrink-0 cursor-pointer"
+            >
+              + Vytvořit místnost
+            </button>
+          </div>
+          <div id="adminRoomsList" class="space-y-2 pt-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modální okno: Nastavení profilu, zvuku a zálohy -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-sm p-4">
+    <div class="min-h-full flex items-center justify-center py-4">
+      <div class="w-full max-w-2xl rounded-3xl border border-slate-700 bg-slate-900 p-6 shadow-2xl space-y-6">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div>
+            <h3 class="text-xl font-black text-white">Nastavení profilu a dispečinku</h3>
+            <p class="text-xs text-slate-400">Profilová fotka, změna hesla, zvukové upozornění a záloha</p>
+          </div>
+          <button type="button" id="closeSettingsModalBtn" class="rounded-xl p-2 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer">
+            ✕
+          </button>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 space-y-3">
+          <h4 class="text-sm font-black text-amber-300">Úvodní / profilová fotka</h4>
+          <div class="flex items-center gap-4 flex-wrap">
+            <div
+              id="settingsPhotoPreview"
+              class="w-16 h-16 rounded-2xl border border-slate-700 bg-slate-900 flex items-center justify-center font-black text-base text-white overflow-hidden shrink-0"
+            ></div>
+            <div class="flex-1 min-w-[200px] space-y-2">
+              <select
+                id="settingsPhotoUserSelect"
+                aria-label="Vybrat uživatele pro změnu profilové fotky"
+                class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
+              ></select>
+              <div class="flex items-center gap-2 flex-wrap">
+                <label class="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-200 transition cursor-pointer">
+                  📷 Vybrat fotku
+                  <input id="settingsPhotoFileInput" type="file" accept="image/*" class="hidden" />
+                </label>
+                <button
+                  type="button"
+                  id="settingsRemovePhotoBtn"
+                  class="rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-bold text-rose-300 transition cursor-pointer"
+                >
+                  Odstranit fotku
+                </button>
+                <button
+                  type="button"
+                  id="settingsSavePhotoBtn"
+                  class="rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-1.5 text-xs font-black text-slate-950 transition cursor-pointer"
+                >
+                  Uložit fotku
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 space-y-3">
+          <h4 class="text-sm font-black text-sky-300">Změna hesla</h4>
+          <form id="changePasswordForm" class="space-y-3" novalidate>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="pwdUserSelect" class="block text-xs font-bold text-slate-300 mb-1">Účet</label>
+                <select
+                  id="pwdUserSelect"
+                  class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-white focus:border-sky-400 focus:outline-none"
+                ></select>
+              </div>
+              <div>
+                <label for="pwdCurrentInput" class="block text-xs font-bold text-slate-300 mb-1">Stávající heslo</label>
+                <input
+                  id="pwdCurrentInput"
+                  type="password"
+                  placeholder="Zadejte stávající heslo"
+                  class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="pwdNewInput" class="block text-xs font-bold text-slate-300 mb-1">Nové heslo (min. 4 znaky)</label>
+                <input
+                  id="pwdNewInput"
+                  type="password"
+                  placeholder="Nové heslo"
+                  class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label for="pwdConfirmInput" class="block text-xs font-bold text-slate-300 mb-1">Potvrzení nového hesla</label>
+                <input
+                  id="pwdConfirmInput"
+                  type="password"
+                  placeholder="Zopakujte nové heslo"
+                  class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div id="pwdStatusMessage" class="hidden rounded-xl px-3 py-2 text-xs font-semibold border"></div>
+
+            <button
+              type="submit"
+              class="rounded-xl bg-sky-400 hover:bg-sky-300 px-4 py-2 text-xs font-black text-slate-950 transition cursor-pointer"
+            >
+              Změnit heslo
+            </button>
+          </form>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 space-y-3">
+          <h4 class="text-sm font-black text-emerald-300">Dvojité cinknutí při nové zakázce</h4>
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+              <input id="soundEnabledCheckbox" type="checkbox" class="rounded border-slate-600 bg-slate-900 text-emerald-400 focus:ring-0" />
+              <span>Přehrávat dvojité cinknutí při nové zakázce</span>
+            </label>
+
+            <button
+              type="button"
+              id="testChimeBtn"
+              class="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 px-3.5 py-1.5 text-xs font-bold text-slate-200 transition cursor-pointer"
+            >
+              🔔 Test cinknutí
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <h4 class="text-sm font-black text-white">Záloha a přenos dat (JSON)</h4>
+            <p class="text-xs text-slate-400">Export nebo import zakázek, místností, členů a profilových fotek</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="exportJsonBtn"
+              class="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 px-3.5 py-2 text-xs font-bold text-slate-200 transition cursor-pointer"
+            >
+              ⬇ Export JSON
+            </button>
+            <label class="rounded-xl border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 px-3.5 py-2 text-xs font-extrabold text-sky-300 transition cursor-pointer">
+              ⬆ Import JSON
+              <input id="importJsonFileInput" type="file" accept="application/json,.json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kontejner pro oznámení -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const DEFAULT_ROOM_NAME = "Taxi Tanvald";
+      const ADMIN_NAME = "David";
+      const INITIAL_PASSWORD_PLAIN = "2012";
+      const PRESENCE_MAX_AGE_MS = 15000;
+      const PRESENCE_HEARTBEAT_MS = 4000;
+
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyDxAATBeNyvH0oHpftBGMVAJQvmhejdklc",
+        authDomain: "taxi-dispecink.firebaseapp.com",
+        databaseURL: "https://taxi-dispecink-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "taxi-dispecink",
+        storageBucket: "taxi-dispecink.firebasestorage.app",
+        messagingSenderId: "322158881412",
+        appId: "1:322158881412:web:0747f6b1159cbaff08b0d1",
+        measurementId: "G-PL71PYPX8D"
+      };
+
+      const DB_BASE_URL = FIREBASE_CONFIG.databaseURL.replace(/\/+$/, "");
+      const DEVICE_INSTANCE_ID = "dev_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
+
+      const STORAGE_KEYS = {
+        state: "taxi_dispatch_pro_v7_state",
+        session: "taxi_dispatch_pro_v7_device_session",
+        photos: "taxi_dispatch_pro_v7_photos",
+        passwords: "taxi_dispatch_pro_v7_passwords",
+        presence: "taxi_dispatch_pro_v7_presence"
+      };
+
+      const BROADCAST_CHANNEL_NAME = "taxi_dispatch_pro_v7_sync";
+      const broadcast = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(BROADCAST_CHANNEL_NAME) : null;
+
+      let isApplyingRemoteUpdate = false;
+      let lastKnownRemoteStateSignature = "";
+      let lastKnownRemotePasswordsSignature = "";
+      let lastKnownRemotePhotosSignature = "";
+      let lastKnownRemotePresenceSignature = "";
+      let lastKnownOnlineIdsSignature = "";
+
+      function byId(id) {
+        return document.getElementById(id) || null;
+      }
+
+      function setHidden(elOrId, hidden) {
+        const el = typeof elOrId === "string" ? byId(elOrId) : elOrId;
+        if (!el) return;
+        el.classList.toggle("hidden", Boolean(hidden));
+      }
+
+      function normalizeDriverStatus(status) {
+        const s = String(status || "").toLowerCase().trim();
+        if (["free", "volny", "volný"].includes(s)) return "free";
+        if (["busy", "na_ceste", "na cestě", "na ceste"].includes(s)) return "busy";
+        if (["break", "pauza"].includes(s)) return "break";
+        return "free";
+      }
+
+      // Správa lokální relace v daném zařízení
+      function loadDeviceSession() {
+        try {
+          const raw = sessionStorage.getItem(STORAGE_KEYS.session);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") {
+              return {
+                loggedInIds: Array.isArray(parsed.loggedInIds) ? parsed.loggedInIds.map(String) : [],
+                activeMemberId: parsed.activeMemberId ? String(parsed.activeMemberId) : null
+              };
+            }
+          }
+        } catch (err) {
+          // Bezpečný návrat při nedostupném sessionStorage
+        }
+        return { loggedInIds: [], activeMemberId: null };
+      }
+
+      function saveDeviceSession(sessionObj) {
+        try {
+          sessionStorage.setItem(
+            STORAGE_KEYS.session,
+            JSON.stringify({
+              loggedInIds: Array.isArray(sessionObj?.loggedInIds) ? sessionObj.loggedInIds : [],
+              activeMemberId: sessionObj?.activeMemberId || null
+            })
+          );
+        } catch (err) {
+          // Ignorujeme chybu zápisu relace
+        }
+      }
+
+      function setCloudBadge(mode) {
+        const badge = byId("cloudSyncStatusBadge");
+        const headerBadge = byId("liveHeaderBadge");
+        if (badge) {
+          if (mode === "online") {
+            badge.textContent = "Firebase živě";
+            badge.className = "text-[#10b981] font-semibold";
+          } else if (mode === "syncing") {
+            badge.textContent = "Synchronizuji...";
+            badge.className = "text-amber-300 font-semibold";
+          } else {
+            badge.textContent = "Lokální režim";
+            badge.className = "text-[#94a3b8] font-semibold";
+          }
+        }
+        if (headerBadge) {
+          headerBadge.title = mode === "online" ? "Připojeno k Firebase Realtime Database" : "Lokální režim / čekání na spojení";
+        }
+      }
+
+      // Pomocné funkce pro Firebase Realtime Database REST API
+      async function fbGet(path) {
+        const cleanPath = String(path || "").replace(/^\/+/, "");
+        const url = `${DB_BASE_URL}/${cleanPath}.json?t=${Date.now()}`;
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return await res.json();
+      }
+
+      async function fbPut(path, data) {
+        const cleanPath = String(path || "").replace(/^\/+/, "");
+        const url = `${DB_BASE_URL}/${cleanPath}.json`;
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data)
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return await res.json();
+      }
+
+      async function fbDelete(path) {
+        const cleanPath = String(path || "").replace(/^\/+/, "");
+        const url = `${DB_BASE_URL}/${cleanPath}.json`;
+        const res = await fetch(url, { method: "DELETE" });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return true;
+      }
+
+      function computeSyncHash(input) {
+        const str = String(input ?? "");
+        let h1 = 0x811c9dc5;
+        let h2 = 0x01000193;
+        let h3 = 0x9e3779b9;
+        let h4 = 0x85ebca6b;
+
+        for (let i = 0; i < str.length; i++) {
+          const code = str.charCodeAt(i);
+          h1 ^= code;
+          h1 = Math.imul(h1, 0x01000193) >>> 0;
+
+          h2 = ((h2 << 7) | (h2 >>> 25)) >>> 0;
+          h2 ^= (code + i * 31) >>> 0;
+          h2 = Math.imul(h2, 0x27d4eb2d) >>> 0;
+
+          h3 ^= ((code << 3) ^ (i * 131)) >>> 0;
+          h3 = Math.imul(h3, 0x165667b1) >>> 0;
+
+          h4 = ((h4 + code + (i << 2)) ^ (h4 >>> 11)) >>> 0;
+          h4 = Math.imul(h4, 0xc2b2ae35) >>> 0;
+        }
+
+        for (let round = 0; round < 4; round++) {
+          h1 = (Math.imul(h1 ^ (h1 >>> 16), 0x7feb352d) ^ h3) >>> 0;
+          h2 = (Math.imul(h2 ^ (h2 >>> 15), 0x846ca68b) ^ h4) >>> 0;
+          h3 = (Math.imul(h3 ^ (h3 >>> 13), 0xc2b2ae35) ^ h1) >>> 0;
+          h4 = (Math.imul(h4 ^ (h4 >>> 14), 0x27d4eb2d) ^ h2) >>> 0;
+        }
+
+        return (
+          "txh1$" +
+          h1.toString(16).padStart(8, "0") +
+          h2.toString(16).padStart(8, "0") +
+          h3.toString(16).padStart(8, "0") +
+          h4.toString(16).padStart(8, "0")
+        );
+      }
+
+      function getInitialPasswordHash() {
+        return computeSyncHash(INITIAL_PASSWORD_PLAIN);
+      }
+
+      function createDefaultPasswordMap() {
+        const defMap = {};
+        ["David", "Míra", "Vašek"].forEach((name) => {
+          defMap[name.toLowerCase()] = getInitialPasswordHash();
+        });
+        return defMap;
+      }
+
+      function loadPasswordMap() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.passwords);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") {
+              return parsed;
+            }
+          }
+        } catch (err) {
+          // Bezpečný návrat
+        }
+        const defMap = createDefaultPasswordMap();
+        savePasswordMapLocal(defMap);
+        return defMap;
+      }
+
+      function savePasswordMapLocal(map) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.passwords, JSON.stringify(map));
+        } catch (err) {
+          // Ignorujeme chybu zápisu
+        }
+      }
+
+      async function savePasswordMap(map, syncToCloud = true) {
+        savePasswordMapLocal(map);
+        lastKnownRemotePasswordsSignature = JSON.stringify(map);
+        if (syncToCloud && !isApplyingRemoteUpdate) {
+          try {
+            setCloudBadge("syncing");
+            await fbPut("/passwords", map);
+            setCloudBadge("online");
+          } catch (err) {
+            setCloudBadge("offline");
+          }
+        }
+      }
+
+      let passwordMap = loadPasswordMap();
+
+      function ensureUserHasPassword(userName) {
+        const key = String(userName || "").trim().toLowerCase();
+        if (!key) return false;
+        if (!passwordMap[key]) {
+          passwordMap[key] = getInitialPasswordHash();
+          savePasswordMapLocal(passwordMap);
+          return true;
+        }
+        return false;
+      }
+
+      async function refreshPasswordsFromCloud() {
+        try {
+          const remoteMap = await fbGet("/passwords");
+          setCloudBadge("online");
+          if (remoteMap && typeof remoteMap === "object") {
+            const cleaned = {};
+            Object.keys(remoteMap).forEach((k) => {
+              if (typeof remoteMap[k] === "string" && remoteMap[k].trim()) {
+                cleaned[String(k).toLowerCase()] = remoteMap[k].trim();
+              }
+            });
+            if (Object.keys(cleaned).length > 0) {
+              passwordMap = cleaned;
+              savePasswordMapLocal(passwordMap);
+              lastKnownRemotePasswordsSignature = JSON.stringify(passwordMap);
+              return true;
+            }
+          } else {
+            await fbPut("/passwords", passwordMap);
+            lastKnownRemotePasswordsSignature = JSON.stringify(passwordMap);
+          }
+        } catch (err) {
+          setCloudBadge("offline");
+        }
+        return false;
+      }
+
+      function verifyUserPassword(userName, plainPassword) {
+        const key = String(userName || "").trim().toLowerCase();
+        if (!key) return false;
+        ensureUserHasPassword(key);
+
+        const cleanInput = String(plainPassword ?? "").trim();
+        if (!cleanInput) return false;
+
+        const storedEntry = passwordMap[key];
+        const candidateHash = computeSyncHash(cleanInput);
+
+        if (typeof storedEntry === "string") {
+          return storedEntry === candidateHash;
+        }
+
+        if (storedEntry && typeof storedEntry === "object") {
+          if (storedEntry.hash === candidateHash) return true;
+          if (cleanInput === INITIAL_PASSWORD_PLAIN && !storedEntry.customChanged) {
+            passwordMap[key] = candidateHash;
+            savePasswordMap(passwordMap, true);
+            return true;
+          }
+        }
+
+        return false;
+      }
+
+      async function setUserPassword(userName, newPlainPassword) {
+        const key = String(userName || "").trim().toLowerCase();
+        const cleanNew = String(newPlainPassword ?? "").trim();
+        if (!key || !cleanNew) return false;
+        passwordMap[key] = computeSyncHash(cleanNew);
+        await savePasswordMap(passwordMap, true);
+        emitSync("passwords_updated");
+        return true;
+      }
+
+      async function resetUserPasswordToInitial(userName) {
+        const key = String(userName || "").trim().toLowerCase();
+        if (!key) return false;
+        passwordMap[key] = getInitialPasswordHash();
+        await savePasswordMap(passwordMap, true);
+        emitSync("passwords_updated");
+        return true;
+      }
+
+      // Profilové fotky členů
+      function loadPhotoMap() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.photos);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") return parsed;
+          }
+        } catch (err) {
+          // Bezpečný návrat
+        }
+        return {};
+      }
+
+      function savePhotoMapLocal(map) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.photos, JSON.stringify(map));
+        } catch (err) {
+          showToast("Fotku se nepodařilo uložit do úložiště prohlížeče.", "error");
+        }
+      }
+
+      async function savePhotoMap(map, syncToCloud = true) {
+        savePhotoMapLocal(map);
+        lastKnownRemotePhotosSignature = JSON.stringify(map);
+        if (syncToCloud && !isApplyingRemoteUpdate) {
+          try {
+            setCloudBadge("syncing");
+            await fbPut("/photos", map);
+            setCloudBadge("online");
+          } catch (err) {
+            setCloudBadge("offline");
+          }
+        }
+      }
+
+      let photoMap = loadPhotoMap();
+
+      // Živá přítomnost a stavy řidičů napříč zařízeními
+      function loadPresenceMapLocal() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.presence);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") return parsed;
+          }
+        } catch (err) {
+          // Bezpečný návrat
+        }
+        return {};
+      }
+
+      function savePresenceMapLocal(map) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.presence, JSON.stringify(map));
+        } catch (err) {
+          // Ignorujeme chybu zápisu
+        }
+      }
+
+      let presenceMap = loadPresenceMapLocal();
+
+      function sanitizePresenceMap(rawMap) {
+        if (!rawMap || typeof rawMap !== "object") return {};
+        const now = Date.now();
+        const cleaned = {};
+        Object.keys(rawMap).forEach((memberId) => {
+          const entry = rawMap[memberId];
+          if (!entry || typeof entry !== "object") return;
+          const cleanId = String(entry.memberId || memberId || "").trim();
+          const lastSeen = Number(entry.lastSeen || 0);
+          if (!cleanId || !lastSeen || now - lastSeen > PRESENCE_MAX_AGE_MS) return;
+          cleaned[cleanId] = {
+            memberId: cleanId,
+            deviceId: String(entry.deviceId || ""),
+            name: String(entry.name || ""),
+            status: normalizeDriverStatus(entry.status),
+            roomId: String(entry.roomId || ""),
+            roomName: String(entry.roomName || DEFAULT_ROOM_NAME),
+            lastSeen
+          };
+        });
+        return cleaned;
+      }
+
+      async function publishLocalPresenceToCloud(memberIds = null) {
+        const targetIds = Array.isArray(memberIds)
+          ? memberIds
+          : appState.loggedInIds;
+
+        const now = Date.now();
+        const room = getActiveRoom();
+        const roomName = room ? room.name : DEFAULT_ROOM_NAME;
+
+        presenceMap = sanitizePresenceMap(presenceMap);
+
+        const localSet = new Set(appState.loggedInIds);
+        Object.keys(presenceMap).forEach((mId) => {
+          const p = presenceMap[mId];
+          if (p && p.deviceId === DEVICE_INSTANCE_ID && !localSet.has(mId)) {
+            delete presenceMap[mId];
+          }
+        });
+
+        const updatedEntries = [];
+        targetIds.forEach((mId) => {
+          const m = appState.members.find((x) => x.id === mId);
+          if (!m) return;
+          const normalizedStatus = normalizeDriverStatus(m.status);
+          m.status = normalizedStatus;
+          const entry = {
+            memberId: m.id,
+            deviceId: DEVICE_INSTANCE_ID,
+            name: m.name,
+            status: normalizedStatus,
+            roomId: appState.activeRoomId,
+            roomName,
+            lastSeen: now
+          };
+          presenceMap[m.id] = entry;
+          updatedEntries.push(entry);
+        });
+
+        savePresenceMapLocal(presenceMap);
+        lastKnownRemotePresenceSignature = JSON.stringify(presenceMap);
+        emitSync("presence_updated");
+
+        if (isApplyingRemoteUpdate || updatedEntries.length === 0) return;
+
+        try {
+          await Promise.all(
+            updatedEntries.map((entry) =>
+              fbPut(`/presence/${encodeURIComponent(entry.memberId)}`, entry).catch(() => null)
+            )
+          );
+        } catch (err) {
+          // Bezpečný návrat při výpadku sítě
+        }
+      }
+
+      async function removeMemberPresenceFromCloud(memberId) {
+        const cleanId = String(memberId || "").trim();
+        if (!cleanId) return;
+
+        if (presenceMap[cleanId]) {
+          delete presenceMap[cleanId];
+        }
+        savePresenceMapLocal(presenceMap);
+        lastKnownRemotePresenceSignature = JSON.stringify(presenceMap);
+        emitSync("presence_updated");
+
+        try {
+          await fbDelete(`/presence/${encodeURIComponent(cleanId)}`);
+        } catch (err) {
+          // Ignorujeme chybu mazání při offline režimu
+        }
+      }
+
+      async function removeMembersPresenceFromCloud(memberIds) {
+        if (!Array.isArray(memberIds) || memberIds.length === 0) return;
+        await Promise.all(memberIds.map((id) => removeMemberPresenceFromCloud(id)));
+      }
+
+      // Výchozí stav dispečinku s hlavní místností Taxi Tanvald
+      function createDefaultState() {
+        const defaultRoomId = "room_main";
+        return {
+          rooms: [
+            { id: defaultRoomId, name: DEFAULT_ROOM_NAME }
+          ],
+          activeRoomId: defaultRoomId,
+          members: [
+            { id: "m_david", name: "David", role: "admin", status: "free" },
+            { id: "m_mira", name: "Míra", role: "driver", status: "free" },
+            { id: "m_vasek", name: "Vašek", role: "driver", status: "free" }
+          ],
+          loggedInIds: [],
+          activeMemberId: null,
+          soundEnabled: true,
+          ordersByRoom: {
+            [defaultRoomId]: []
+          }
+        };
+      }
+
+      function normalizeOrderStatus(status) {
+        const map = {
+          new: "new",
+          nova: "new",
+          "nová": "new",
+          waiting: "new",
+          ceka: "new",
+          "čeká": "new",
+          assigned: "assigned",
+          prirazena: "assigned",
+          "přiřazená": "assigned",
+          enroute: "enroute",
+          na_ceste: "enroute",
+          "na cestě": "enroute",
+          done: "done",
+          dokoncena: "done",
+          "dokončená": "done",
+          dokonceno: "done",
+          dokončeno: "done",
+          completed: "done",
+          cancelled: "cancelled",
+          zrusena: "cancelled",
+          "zrušená": "cancelled",
+          zruseno: "cancelled",
+          zrušeno: "cancelled"
+        };
+        return map[String(status || "").toLowerCase()] || "new";
+      }
+
+      function reconcileSessionWithMembers(sessionObj, members) {
+        const memberIdSet = new Set(members.map((m) => m.id));
+        const loggedInIds = Array.isArray(sessionObj?.loggedInIds)
+          ? sessionObj.loggedInIds.filter((id) => memberIdSet.has(id))
+          : [];
+        let activeMemberId = sessionObj?.activeMemberId && memberIdSet.has(sessionObj.activeMemberId)
+          ? sessionObj.activeMemberId
+          : null;
+        if (loggedInIds.length === 0) {
+          activeMemberId = null;
+        } else if (!activeMemberId || !loggedInIds.includes(activeMemberId)) {
+          activeMemberId = loggedInIds[0];
+        }
+        return { loggedInIds, activeMemberId };
+      }
+
+      function parseStateObject(parsed, existingSession = null) {
+        const fallback = createDefaultState();
+        if (!parsed || typeof parsed !== "object") {
+          const cleanSess = reconcileSessionWithMembers(existingSession || loadDeviceSession(), fallback.members);
+          return { ...fallback, ...cleanSess };
+        }
+
+        const rooms = Array.isArray(parsed.rooms) && parsed.rooms.length > 0
+          ? parsed.rooms.map((r, idx) => ({
+              id: String(r.id || "room_" + (idx + 1)),
+              name: String(r.name || (idx === 0 ? DEFAULT_ROOM_NAME : "Místnost " + (idx + 1)))
+            }))
+          : fallback.rooms;
+
+        const activeRoomId = rooms.some((r) => r.id === parsed.activeRoomId)
+          ? parsed.activeRoomId
+          : rooms[0].id;
+
+        const members = Array.isArray(parsed.members) && parsed.members.length > 0
+          ? parsed.members.map((m, idx) => {
+              const cleanName = String(m.name || "Řidič " + (idx + 1)).trim();
+              const isMainAdmin = cleanName.toLowerCase() === ADMIN_NAME.toLowerCase();
+              ensureUserHasPassword(cleanName);
+              return {
+                id: String(m.id || "m_" + (idx + 1)),
+                name: isMainAdmin ? ADMIN_NAME : cleanName,
+                role: isMainAdmin ? "admin" : "driver",
+                status: normalizeDriverStatus(m.status)
+              };
+            })
+          : fallback.members;
+
+        if (!members.some((m) => m.name === ADMIN_NAME)) {
+          members.unshift({ id: "m_david", name: ADMIN_NAME, role: "admin", status: "free" });
+          ensureUserHasPassword(ADMIN_NAME);
+        }
+
+        const baseSession = existingSession || loadDeviceSession();
+        const { loggedInIds, activeMemberId } = reconcileSessionWithMembers(baseSession, members);
+
+        const ordersByRoom = {};
+        rooms.forEach((room) => {
+          const rawRoomOrders = parsed.ordersByRoom?.[room.id];
+          const roomOrders = Array.isArray(rawRoomOrders)
+            ? rawRoomOrders
+            : (rawRoomOrders && typeof rawRoomOrders === "object" ? Object.values(rawRoomOrders) : []);
+
+          ordersByRoom[room.id] = roomOrders.map((o, idx) => ({
+            id: String(o?.id || "ord_" + room.id + "_" + idx),
+            customerName: String(o?.customerName || o?.customer || "Zákazník"),
+            customerPhone: String(o?.customerPhone || o?.phone || ""),
+            from: String(o?.from || ""),
+            to: String(o?.to || ""),
+            distanceKm: Number(o?.distanceKm) || 0,
+            durationMin: Number(o?.durationMin) || 0,
+            assignedDriver: String(o?.assignedDriver || ""),
+            status: normalizeOrderStatus(o?.status),
+            note: String(o?.note || ""),
+            createdAtLabel: String(o?.createdAtLabel || "")
+          }));
+        });
+
+        return {
+          rooms,
+          activeRoomId,
+          members,
+          loggedInIds,
+          activeMemberId,
+          soundEnabled: parsed.soundEnabled !== false,
+          ordersByRoom
+        };
+      }
+
+      function buildSharedCloudState(stateObj) {
+        return {
+          rooms: stateObj.rooms,
+          activeRoomId: stateObj.activeRoomId,
+          members: stateObj.members,
+          soundEnabled: stateObj.soundEnabled,
+          ordersByRoom: stateObj.ordersByRoom
+        };
+      }
+
+      function loadState() {
+        const fallback = createDefaultState();
+        const deviceSession = loadDeviceSession();
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.state);
+          if (!raw) {
+            const cleanSess = reconcileSessionWithMembers(deviceSession, fallback.members);
+            return { ...fallback, ...cleanSess };
+          }
+          return parseStateObject(JSON.parse(raw), deviceSession);
+        } catch (err) {
+          const cleanSess = reconcileSessionWithMembers(deviceSession, fallback.members);
+          return { ...fallback, ...cleanSess };
+        }
+      }
+
+      let appState = loadState();
+      saveDeviceSession({ loggedInIds: appState.loggedInIds, activeMemberId: appState.activeMemberId });
+
+      const uiState = {
+        statusFilter: "all",
+        searchQuery: "",
+        hideFinished: false,
+        fromCoords: null,
+        toCoords: null,
+        pendingSettingsPhoto: "",
+        pendingSettingsPhotoTargetId: ""
+      };
+
+      function saveStateLocal(stateObj) {
+        saveDeviceSession({ loggedInIds: stateObj.loggedInIds, activeMemberId: stateObj.activeMemberId });
+        try {
+          localStorage.setItem(STORAGE_KEYS.state, JSON.stringify(buildSharedCloudState(stateObj)));
+        } catch (err) {
+          showToast("Nepodařilo se uložit stav dispečinku.", "error");
+        }
+      }
+
+      async function saveState(meta = {}, syncToCloud = true) {
+        saveStateLocal(appState);
+        const sharedPayload = buildSharedCloudState(appState);
+        const sig = JSON.stringify(sharedPayload);
+        lastKnownRemoteStateSignature = sig;
+        emitSync("state_updated", meta);
+
+        if (syncToCloud && !isApplyingRemoteUpdate) {
+          try {
+            setCloudBadge("syncing");
+            await fbPut("/state", sharedPayload);
+            setCloudBadge("online");
+          } catch (err) {
+            setCloudBadge("offline");
+          }
+        }
+      }
+
+      function emitSync(type, payload = {}) {
+        if (!broadcast) return;
+        try {
+          broadcast.postMessage({ type, payload, ts: Date.now() });
+        } catch (err) {
+          // Bezpečné ignorování chyby BroadcastChannel
+        }
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      // Bezpečná sanitizace telefonního čísla pro odkaz tel:
+      function sanitizeTelHref(phoneText) {
+        const cleaned = String(phoneText || "").replace(/[^+\d]/g, "");
+        if (!cleaned || cleaned.replace(/\D/g, "").length < 3) return "";
+        return `tel:${cleaned}`;
+      }
+
+      function normalizeDiacritics(str) {
+        return String(str ?? "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .trim();
+      }
+
+      function getInitials(name) {
+        const parts = String(name || "?").trim().split(/\s+/);
+        if (parts.length >= 2) {
+          return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        }
+        return String(name || "?").slice(0, 2).toUpperCase();
+      }
+
+      function renderAvatarHtml(member, sizeClass = "w-11 h-11 text-xs") {
+        const photo = member ? photoMap[member.id] : "";
+        const label = member ? member.name : "Uživatel";
+        if (photo) {
+          return `
+            <img
+              src="${escapeHtml(photo)}"
+              alt="${escapeHtml(label)}"
+              class="${sizeClass} rounded-2xl object-cover border border-slate-700 shrink-0 bg-slate-800"
+            />
+          `;
+        }
+        return `
+          <div class="${sizeClass} rounded-2xl bg-gradient-to-br from-amber-400/25 to-sky-500/25 border border-slate-700 flex items-center justify-center font-black text-amber-300 shrink-0">
+            ${escapeHtml(getInitials(label))}
+          </div>
+        `;
+      }
+
+      function showToast(message, type = "info") {
+        const container = byId("toastContainer");
+        if (!container) return;
+
+        const styles = {
+          success: "border-[#10b981]/50 bg-[#0d1422]/95 text-[#10b981]",
+          warning: "border-amber-400/50 bg-[#0d1422]/95 text-amber-300",
+          error: "border-[#ef4444]/50 bg-[#0d1422]/95 text-[#ef4444]",
+          info: "border-[#38bdf8]/50 bg-[#0d1422]/95 text-[#38bdf8]"
+        };
+
+        const toast = document.createElement("div");
+        toast.className = `toast-enter pointer-events-auto rounded-2xl border px-4 py-3 text-xs font-bold shadow-2xl ${styles[type] || styles.info}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = "0";
+          toast.style.transition = "opacity 0.2s ease";
+          setTimeout(() => toast.remove(), 220);
+        }, 3200);
+      }
+
+      // Dvojité zvukové cinknutí při nové zakázce
+      let audioCtxInstance = null;
+      function playDoubleChime() {
+        if (!appState.soundEnabled) return;
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          if (!audioCtxInstance) {
+            audioCtxInstance = new AudioContextClass();
+          }
+          if (audioCtxInstance.state === "suspended") {
+            audioCtxInstance.resume();
+          }
+
+          const now = audioCtxInstance.currentTime;
+          const chimes = [
+            { start: now, freq1: 1046.5, freq2: 1567.98, duration: 0.22 },
+            { start: now + 0.2, freq1: 1174.66, freq2: 1760.0, duration: 0.34 }
+          ];
+
+          chimes.forEach((c) => {
+            [c.freq1, c.freq2].forEach((freq, idx) => {
+              const osc = audioCtxInstance.createOscillator();
+              const gain = audioCtxInstance.createGain();
+              osc.type = idx === 0 ? "sine" : "triangle";
+              osc.frequency.setValueAtTime(freq, c.start);
+
+              gain.gain.setValueAtTime(0.0001, c.start);
+              gain.gain.exponentialRampToValueAtTime(idx === 0 ? 0.16 : 0.07, c.start + 0.015);
+              gain.gain.exponentialRampToValueAtTime(0.0001, c.start + c.duration);
+
+              osc.connect(gain);
+              gain.connect(audioCtxInstance.destination);
+
+              osc.start(c.start);
+              osc.stop(c.start + c.duration + 0.02);
+            });
+          });
+        } catch (err) {
+          // Ignorujeme omezení prohlížeče na zvuk před interakcí
+        }
+      }
+
+      // Odhad vzdálenosti (km) a času jízdy (min)
+      const LOCAL_PLACES_CATALOG = [
+        { label: "Velké Hamry 613", sub: "Velké Hamry, okres Jablonec nad Nisou • č.p. 613", lat: 50.7135, lon: 15.3248 },
+        { label: "Velké Hamry, náměstí T. G. Masaryka", sub: "Velké Hamry • centrum obce", lat: 50.7122, lon: 15.3264 },
+        { label: "Velké Hamry, nádraží", sub: "Velké Hamry • železniční stanice", lat: 50.7148, lon: 15.3210 },
+        { label: "Tanvald, náměstí", sub: "Tanvald, okres Jablonec nad Nisou", lat: 50.7376, lon: 15.3048 },
+        { label: "Tanvald, nádraží", sub: "Tanvald • železniční stanice", lat: 50.7351, lon: 15.3012 },
+        { label: "Jablonec nad Nisou, Mírové náměstí", sub: "Jablonec nad Nisou • centrum města", lat: 50.7243, lon: 15.1711 },
+        { label: "Jablonec nad Nisou, autobusové nádraží", sub: "Jablonec nad Nisou • dopravní uzel", lat: 50.7220, lon: 15.1665 },
+        { label: "Liberec, Fügnerova", sub: "Liberec • terminál MHD a autobusů", lat: 50.7663, lon: 15.0543 },
+        { label: "Liberec, OC Nisa", sub: "Liberec • nákupní centrum", lat: 50.7524, lon: 15.0256 },
+        { label: "Železný Brod, náměstí 3. května", sub: "Železný Brod, okres Jablonec nad Nisou", lat: 50.6435, lon: 15.2554 },
+        { label: "Smržovka, náměstí T. G. Masaryka", sub: "Smržovka, okres Jablonec nad Nisou", lat: 50.7368, lon: 15.2452 },
+        { label: "Harrachov, centrum", sub: "Harrachov • horské středisko", lat: 50.7736, lon: 15.4314 },
+        { label: "Turnov, náměstí Českého ráje", sub: "Turnov, okres Semily", lat: 50.5872, lon: 15.1575 },
+        { label: "Semily, Riegrovo náměstí", sub: "Semily • okresní město", lat: 50.6026, lon: 15.3358 },
+        { label: "Praha, Hlavní nádraží", sub: "Praha 1 • Wilsonova", lat: 50.0831, lon: 14.4356 },
+        { label: "Praha, Letiště Václava Havla", sub: "Praha 6 • Ruzyně", lat: 50.1008, lon: 14.2600 },
+        { label: "Mladá Boleslav, Bondy centrum", sub: "Mladá Boleslav • tř. Václava Klementa", lat: 50.4113, lon: 14.9032 },
+        { label: "Hradec Králové, Masarykovo náměstí", sub: "Hradec Králové • centrum města", lat: 50.2104, lon: 15.8327 },
+        { label: "Pardubice, vlakové nádraží", sub: "Pardubice • nám. Jana Pernera", lat: 50.0315, lon: 15.7646 },
+        { label: "Brno, hlavní nádraží", sub: "Brno-střed • Nádražní", lat: 49.1905, lon: 16.6129 }
+      ];
+
+      function haversineKm(a, b) {
+        if (!a || !b) return 0;
+        const R = 6371;
+        const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+        const dLon = ((b.lon - a.lon) * Math.PI) / 180;
+        const lat1 = (a.lat * Math.PI) / 180;
+        const lat2 = (b.lat * Math.PI) / 180;
+        const x =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+        const roadFactor = c * 1.28;
+        return Math.max(1.0, Math.round(roadFactor * 10) / 10);
+      }
+
+      function estimateDurationFromKm(km) {
+        const safeKm = Math.max(0, Number(km) || 0);
+        if (safeKm <= 0) return 0;
+        return Math.max(4, Math.round(safeKm * 1.65 + 3));
+      }
+
+      function findLocalCatalogMatch(text) {
+        const norm = normalizeDiacritics(text);
+        if (!norm) return null;
+        return (
+          LOCAL_PLACES_CATALOG.find((item) => normalizeDiacritics(item.label) === norm) ||
+          LOCAL_PLACES_CATALOG.find((item) => normalizeDiacritics(item.label).startsWith(norm)) ||
+          LOCAL_PLACES_CATALOG.find((item) => normalizeDiacritics(`${item.label} ${item.sub}`).includes(norm)) ||
+          null
+        );
+      }
+
+      function recalculateRouteEstimate() {
+        const fromInput = byId("fromPlaceInput");
+        const toInput = byId("toPlaceInput");
+        const distInput = byId("orderDistanceKm");
+        const durInput = byId("orderDurationMin");
+        const sourceLabel = byId("calcSourceLabel");
+
+        const fromVal = fromInput ? fromInput.value.trim() : "";
+        const toVal = toInput ? toInput.value.trim() : "";
+
+        const c1 = uiState.fromCoords || findLocalCatalogMatch(fromVal);
+        const c2 = uiState.toCoords || findLocalCatalogMatch(toVal);
+
+        if (c1 && c2) {
+          const km = haversineKm(c1, c2);
+          const min = estimateDurationFromKm(km);
+          if (distInput) distInput.value = km.toFixed(1);
+          if (durInput) durInput.value = String(min);
+          if (sourceLabel) sourceLabel.textContent = "Automatický odhad vzdálenosti a času";
+          return;
+        }
+
+        const existingKm = distInput ? (Number(distInput.value) || 0) : 0;
+        if (existingKm > 0) {
+          if (durInput) durInput.value = String(estimateDurationFromKm(existingKm));
+          if (sourceLabel) sourceLabel.textContent = "Odhad času dle zadaných km";
+        } else if (sourceLabel) {
+          sourceLabel.textContent = (!fromVal && !toVal)
+            ? "Vyplňte Odkud a Kam"
+            : "Zadejte km nebo vyberte z našeptávače";
+        }
+      }
+
+      async function searchRemotePlaces(query) {
+        const cleanQuery = String(query || "").trim();
+        if (cleanQuery.length < 2) return [];
+
+        const localMatches = LOCAL_PLACES_CATALOG.filter((item) => {
+          const hay = normalizeDiacritics(`${item.label} ${item.sub}`);
+          const tokens = normalizeDiacritics(cleanQuery).split(/\s+/).filter(Boolean);
+          return tokens.every((tok) => hay.includes(tok));
+        }).map((item) => ({
+          label: item.label,
+          sub: item.sub,
+          lat: item.lat,
+          lon: item.lon,
+          source: "Katalog"
+        }));
+
+        const remoteResults = [];
+
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 1600);
+          const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(cleanQuery)}&limit=6&lang=cs`;
+          const res = await fetch(url, { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (res.ok) {
+            const data = await res.json();
+            const features = Array.isArray(data?.features) ? data.features : [];
+            features.forEach((f) => {
+              const p = f.properties || {};
+              const coords = f.geometry?.coordinates;
+              if (!Array.isArray(coords) || coords.length < 2) return;
+              const lon = Number(coords[0]);
+              const lat = Number(coords[1]);
+              if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+
+              const namePart = p.name || "";
+              const streetPart = p.street || "";
+              const houseNum = p.housenumber ? ` ${p.housenumber}` : "";
+              const cityPart = p.city || p.town || p.village || p.municipality || "";
+
+              let mainTitle = "";
+              if (streetPart) {
+                mainTitle = `${streetPart}${houseNum}${cityPart ? `, ${cityPart}` : ""}`;
+              } else if (namePart) {
+                mainTitle = `${namePart}${houseNum}${cityPart && !normalizeDiacritics(namePart).includes(normalizeDiacritics(cityPart)) ? `, ${cityPart}` : ""}`;
+              } else if (cityPart) {
+                mainTitle = `${cityPart}${houseNum}`;
+              }
+
+              if (!mainTitle) return;
+              const subParts = [p.district, p.county, p.state, p.country].filter(Boolean);
+              remoteResults.push({
+                label: mainTitle.trim(),
+                sub: subParts.join(" • ") || "Adresa / lokalita",
+                lat,
+                lon,
+                source: "Photon"
+              });
+            });
+          }
+        } catch (err) {
+          // Pokračujeme na další zdroj
+        }
+
+        if (remoteResults.length < 2) {
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 1800);
+            const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&q=${encodeURIComponent(cleanQuery)}`;
+            const res = await fetch(url, {
+              signal: ctrl.signal,
+              headers: { Accept: "application/json" }
+            });
+            clearTimeout(timer);
+            if (res.ok) {
+              const list = await res.json();
+              if (Array.isArray(list)) {
+                list.forEach((item) => {
+                  const lat = Number(item.lat);
+                  const lon = Number(item.lon);
+                  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+                  const addr = item.address || {};
+                  const road = addr.road || addr.pedestrian || "";
+                  const house = addr.house_number ? ` ${addr.house_number}` : "";
+                  const town = addr.city || addr.town || addr.village || addr.municipality || "";
+                  const label = road
+                    ? `${road}${house}${town ? `, ${town}` : ""}`
+                    : String(item.display_name || "").split(",").slice(0, 2).join(",").trim();
+                  if (!label) return;
+                  remoteResults.push({
+                    label,
+                    sub: String(item.display_name || "").split(",").slice(1, 4).join(",").trim() || "OpenStreetMap",
+                    lat,
+                    lon,
+                    source: "OSM"
+                  });
+                });
+              }
+            }
+          } catch (err) {
+            // Bezpečný fallback
+          }
+        }
+
+        const combined = [...localMatches, ...remoteResults];
+        const seen = new Set();
+        return combined.filter((entry) => {
+          const key = normalizeDiacritics(entry.label);
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).slice(0, 7);
+      }
+
+      function setupAutocomplete({ inputId, dropdownId, statusId, onSelectCoords }) {
+        const input = byId(inputId);
+        const dropdown = byId(dropdownId);
+        const statusEl = byId(statusId);
+        if (!input || !dropdown) return;
+
+        let activeIndex = -1;
+        let currentItems = [];
+        let debounceTimer = null;
+
+        function closeDropdown() {
+          dropdown.classList.add("hidden");
+          activeIndex = -1;
+        }
+
+        function chooseItem(item) {
+          input.value = item.label;
+          onSelectCoords({ lat: item.lat, lon: item.lon });
+          if (statusEl) statusEl.textContent = `Vybráno (${item.source})`;
+          closeDropdown();
+          recalculateRouteEstimate();
+        }
+
+        function renderItems(items) {
+          currentItems = items;
+          activeIndex = -1;
+          if (!items || items.length === 0) {
+            closeDropdown();
+            return;
+          }
+
+          dropdown.innerHTML = items
+            .map(
+              (item, idx) => `
+              <button
+                type="button"
+                data-suggest-idx="${idx}"
+                class="w-full text-left px-3.5 py-2.5 hover:bg-slate-800/90 focus:bg-slate-800 flex items-center justify-between gap-3 transition cursor-pointer"
+              >
+                <div class="min-w-0">
+                  <p class="text-xs font-extrabold text-white truncate">${escapeHtml(item.label)}</p>
+                  <p class="text-[10px] text-slate-400 truncate">${escapeHtml(item.sub)}</p>
+                </div>
+                <span class="rounded-md bg-slate-900 border border-slate-700 px-1.5 py-0.5 text-[9px] font-bold text-slate-400 shrink-0">
+                  ${escapeHtml(item.source)}
+                </span>
+              </button>
+            `
+            )
+            .join("");
+
+          dropdown.querySelectorAll("[data-suggest-idx]").forEach((btn) => {
+            btn.addEventListener("mousedown", (e) => {
+              e.preventDefault();
+              const idx = Number(btn.getAttribute("data-suggest-idx"));
+              if (currentItems[idx]) chooseItem(currentItems[idx]);
+            });
+          });
+
+          dropdown.classList.remove("hidden");
+        }
+
+        function highlightActive() {
+          const buttons = dropdown.querySelectorAll("[data-suggest-idx]");
+          buttons.forEach((b, idx) => {
+            b.classList.toggle("bg-slate-800", idx === activeIndex);
+          });
+        }
+
+        input.addEventListener("input", () => {
+          onSelectCoords(null);
+          const q = input.value.trim();
+          if (debounceTimer) clearTimeout(debounceTimer);
+
+          if (q.length < 2) {
+            if (statusEl) statusEl.textContent = "Našeptávač připraven";
+            closeDropdown();
+            recalculateRouteEstimate();
+            return;
+          }
+
+          if (statusEl) statusEl.textContent = "Hledám adresy...";
+          debounceTimer = setTimeout(async () => {
+            const results = await searchRemotePlaces(q);
+            if (document.activeElement === input) {
+              renderItems(results);
+            }
+            if (statusEl) {
+              statusEl.textContent = results.length > 0 ? `Nalezeno: ${results.length}` : "Vlastní zápis";
+            }
+            recalculateRouteEstimate();
+          }, 180);
+        });
+
+        input.addEventListener("focus", async () => {
+          const q = input.value.trim();
+          if (q.length >= 2) {
+            const results = await searchRemotePlaces(q);
+            renderItems(results);
+          }
+        });
+
+        input.addEventListener("keydown", (e) => {
+          if (dropdown.classList.contains("hidden") || currentItems.length === 0) {
+            if (e.key === "Enter") {
+              recalculateRouteEstimate();
+            }
+            return;
+          }
+
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            activeIndex = (activeIndex + 1) % currentItems.length;
+            highlightActive();
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            activeIndex = (activeIndex - 1 + currentItems.length) % currentItems.length;
+            highlightActive();
+          } else if (e.key === "Enter" && activeIndex >= 0) {
+            e.preventDefault();
+            chooseItem(currentItems[activeIndex]);
+          } else if (e.key === "Escape") {
+            closeDropdown();
+          }
+        });
+
+        input.addEventListener("blur", () => {
+          setTimeout(() => closeDropdown(), 140);
+          recalculateRouteEstimate();
+        });
+      }
+
+      // Pomocné funkce pro řidiče, místnosti a zakázky
+      function getLoggedMembers() {
+        const loggedSet = new Set(appState.loggedInIds);
+        return appState.members.filter((m) => loggedSet.has(m.id));
+      }
+
+      function getAllOnlineMembers() {
+        const now = Date.now();
+        const activeRoom = getActiveRoom();
+        const activeRoomName = activeRoom ? activeRoom.name : DEFAULT_ROOM_NAME;
+        const localSet = new Set(appState.loggedInIds);
+        const map = new Map();
+
+        appState.members.forEach((m) => {
+          if (localSet.has(m.id)) {
+            map.set(m.id, {
+              ...m,
+              status: normalizeDriverStatus(m.status),
+              isLocal: true,
+              isRemote: false,
+              roomId: appState.activeRoomId,
+              roomName: activeRoomName,
+              lastSeen: now
+            });
+          }
+        });
+
+        presenceMap = sanitizePresenceMap(presenceMap);
+        Object.values(presenceMap).forEach((p) => {
+          if (!p || !p.memberId) return;
+          if (now - Number(p.lastSeen || 0) > PRESENCE_MAX_AGE_MS) return;
+          const member = appState.members.find((m) => m.id === p.memberId);
+          if (!member) return;
+
+          const existing = map.get(member.id);
+          if (existing) {
+            existing.isRemote = p.deviceId && p.deviceId !== DEVICE_INSTANCE_ID ? true : existing.isRemote;
+            if (!existing.isLocal) {
+              existing.roomId = p.roomId || existing.roomId;
+              existing.roomName = p.roomName || existing.roomName;
+              existing.status = normalizeDriverStatus(p.status || member.status);
+            }
+            existing.lastSeen = Math.max(existing.lastSeen || 0, Number(p.lastSeen || 0));
+          } else {
+            map.set(member.id, {
+              ...member,
+              status: normalizeDriverStatus(p.status || member.status),
+              isLocal: false,
+              isRemote: true,
+              roomId: p.roomId || "",
+              roomName: p.roomName || DEFAULT_ROOM_NAME,
+              lastSeen: Number(p.lastSeen || now)
+            });
+          }
+        });
+
+        return Array.from(map.values());
+      }
+
+      function getActiveMember() {
+        const localLogged = getLoggedMembers();
+        if (localLogged.length === 0) return null;
+        return localLogged.find((m) => m.id === appState.activeMemberId) || localLogged[0];
+      }
+
+      function isCurrentSessionAdmin() {
+        const localLogged = getLoggedMembers();
+        const active = getActiveMember();
+        return Boolean(
+          (active && active.name === ADMIN_NAME) ||
+          localLogged.some((m) => m.name === ADMIN_NAME)
+        );
+      }
+
+      function getActiveRoom() {
+        return appState.rooms.find((r) => r.id === appState.activeRoomId) || appState.rooms[0] || null;
+      }
+
+      function getRoomOrders(roomId = appState.activeRoomId) {
+        if (!Array.isArray(appState.ordersByRoom[roomId])) {
+          appState.ordersByRoom[roomId] = [];
+        }
+        return appState.ordersByRoom[roomId];
+      }
+
+      function resolveMemberByName(rawName) {
+        const norm = normalizeDiacritics(rawName);
+        if (!norm) return null;
+        return appState.members.find((m) => normalizeDiacritics(m.name) === norm) || null;
+      }
+
+      function selectDriverForLogin(driverName) {
+        const loginInput = byId("loginUserInput");
+        const inviteInput = byId("inviteDriverInput");
+        const pwdInput = byId("loginPasswordInput");
+        const errBox = byId("loginErrorBox");
+
+        if (loginInput) loginInput.value = driverName;
+        if (inviteInput) {
+          inviteInput.value = driverName;
+          delete inviteInput.dataset.manualEdit;
+        }
+        if (errBox) errBox.classList.add("hidden");
+        renderDriverPickers();
+        if (pwdInput) pwdInput.focus();
+      }
+
+      function renderDriverPickers() {
+        const loginInput = byId("loginUserInput");
+        const selectedNorm = normalizeDiacritics(loginInput ? loginInput.value : "");
+        const onlineMembers = getAllOnlineMembers();
+        const onlineSet = new Set(onlineMembers.map((m) => m.id));
+
+        const countBadge = byId("loginDriverCountBadge");
+        if (countBadge) {
+          countBadge.textContent = `${onlineMembers.length} online / ${appState.members.length} celkem`;
+        }
+
+        const loginList = byId("loginDriverPickerList");
+        if (loginList) {
+          loginList.innerHTML = appState.members
+            .map((m) => {
+              const isSelected = selectedNorm && normalizeDiacritics(m.name) === selectedNorm;
+              const isOnline = onlineSet.has(m.id);
+              const onlineEntry = onlineMembers.find((x) => x.id === m.id);
+              return `
+                <button
+                  type="button"
+                  data-pick-login-driver="${escapeHtml(m.name)}"
+                  class="flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left transition cursor-pointer ${
+                    isSelected
+                      ? "border-amber-400 bg-amber-400/15 text-white shadow-sm"
+                      : "border-slate-800 bg-[#0d1422]/90 hover:border-slate-700 hover:bg-[#111a2d] text-[#f1f5f9]"
+                  }"
+                >
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    ${renderAvatarHtml(m, "w-8 h-8 text-[10px]")}
+                    <div class="min-w-0">
+                      <p class="text-xs font-extrabold truncate">${escapeHtml(m.name)}</p>
+                      <p class="text-[10px] ${isOnline ? "text-[#10b981]" : "text-[#94a3b8]"} truncate">
+                        ${isOnline ? `● Online (${escapeHtml(onlineEntry?.roomName || DEFAULT_ROOM_NAME)})` : (m.name === ADMIN_NAME ? "★ Správce" : "Připraven")}
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              `;
+            })
+            .join("");
+
+          loginList.querySelectorAll("[data-pick-login-driver]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const name = btn.getAttribute("data-pick-login-driver") || "";
+              selectDriverForLogin(name);
+            });
+          });
+        }
+
+        const modalInput = byId("modalLoginUserInput");
+        const modalSelectedNorm = normalizeDiacritics(modalInput ? modalInput.value : "");
+        const modalList = byId("modalDriverPickerList");
+        if (modalList) {
+          modalList.innerHTML = appState.members
+            .map((m) => {
+              const isSelected = modalSelectedNorm && normalizeDiacritics(m.name) === modalSelectedNorm;
+              const isOnline = onlineSet.has(m.id);
+              return `
+                <button
+                  type="button"
+                  data-pick-modal-driver="${escapeHtml(m.name)}"
+                  class="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition cursor-pointer ${
+                    isSelected
+                      ? "border-emerald-400 bg-emerald-400/15 text-white"
+                      : "border-slate-800 bg-slate-950/90 hover:bg-slate-900 text-slate-200"
+                  }"
+                >
+                  ${renderAvatarHtml(m, "w-7 h-7 text-[10px]")}
+                  <div class="min-w-0">
+                    <p class="text-xs font-extrabold truncate">${escapeHtml(m.name)}</p>
+                    <p class="text-[10px] ${isOnline ? "text-emerald-400" : "text-slate-400"} truncate">
+                      ${isOnline ? "● Online" : "Vybrat"}
+                    </p>
+                  </div>
+                </button>
+              `;
+            })
+            .join("");
+
+          modalList.querySelectorAll("[data-pick-modal-driver]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const name = btn.getAttribute("data-pick-modal-driver") || "";
+              if (modalInput) modalInput.value = name;
+              setHidden("modalLoginErrorBox", true);
+              renderDriverPickers();
+              byId("modalLoginPasswordInput")?.focus();
+            });
+          });
+        }
+      }
+
+      // Hlavní překreslení rozhraní s bezpečnými kontrolami existence prvků
+      function renderAll() {
+        syncMembersDatalistAndInvite();
+        renderDriverPickers();
+
+        const localLoggedMembers = getLoggedMembers();
+        const onlineMembers = getAllOnlineMembers();
+        const loginScreen = byId("loginScreen");
+        const dispatchApp = byId("dispatchApp");
+
+        if (localLoggedMembers.length === 0) {
+          setHidden(loginScreen, false);
+          setHidden(dispatchApp, true);
+          return;
+        }
+
+        setHidden(loginScreen, true);
+        setHidden(dispatchApp, false);
+
+        const activeMember = getActiveMember();
+        if (activeMember && appState.activeMemberId !== activeMember.id) {
+          appState.activeMemberId = activeMember.id;
+          saveDeviceSession({ loggedInIds: appState.loggedInIds, activeMemberId: appState.activeMemberId });
+        }
+
+        const isAdmin = isCurrentSessionAdmin();
+        const activeRoom = getActiveRoom();
+
+        const headerAvatarWrap = byId("headerActiveAvatarWrap");
+        if (headerAvatarWrap) {
+          headerAvatarWrap.innerHTML = activeMember ? renderAvatarHtml(activeMember, "w-10 h-10 text-xs") : "";
+        }
+
+        const soundBtn = byId("toggleSoundHeaderBtn");
+        if (soundBtn) {
+          soundBtn.textContent = appState.soundEnabled ? "🔔 Zvuk zapnut" : "🔕 Zvuk vypnut";
+          soundBtn.classList.toggle("border-[#10b981]/40", Boolean(appState.soundEnabled));
+          soundBtn.classList.toggle("text-[#10b981]", Boolean(appState.soundEnabled));
+        }
+
+        setHidden("adminHeaderBadge", !isAdmin);
+        setHidden("openAdminModalBtn", !isAdmin);
+
+        const headerRoomNameEl = byId("headerRoomName");
+        if (headerRoomNameEl) {
+          headerRoomNameEl.textContent = activeRoom ? activeRoom.name : DEFAULT_ROOM_NAME;
+        }
+
+        const headerActiveMemberTextEl = byId("headerActiveMemberText");
+        if (headerActiveMemberTextEl) {
+          headerActiveMemberTextEl.innerHTML = activeMember
+            ? `Přihlášen: <strong class="text-white">${escapeHtml(activeMember.name)}</strong> (${onlineMembers.length} online)`
+            : "";
+        }
+
+        renderRoomSelects();
+        renderLoggedMembersSection(onlineMembers, activeMember);
+        renderAssignedDriverSelect(onlineMembers);
+        renderMetricsAndOrders(onlineMembers);
+      }
+
+      function syncMembersDatalistAndInvite() {
+        const datalist = byId("registeredMembersDatalist");
+        const loginInput = byId("loginUserInput");
+        const inviteInput = byId("inviteDriverInput");
+
+        if (datalist) {
+          datalist.innerHTML = appState.members
+            .map((m) => `<option value="${escapeHtml(m.name)}"></option>`)
+            .join("");
+        }
+
+        const params = new URLSearchParams(window.location.search || "");
+        const invitedDriver = params.get("driver") || params.get("ridic") || "";
+        if (invitedDriver && loginInput && !loginInput.value.trim()) {
+          loginInput.value = invitedDriver;
+        }
+        if (inviteInput && !inviteInput.dataset.manualEdit && loginInput && loginInput.value.trim()) {
+          inviteInput.value = loginInput.value.trim();
+        }
+      }
+
+      function copyTextToClipboard(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopy(text));
+        }
+        return Promise.resolve(fallbackCopy(text));
+      }
+
+      function fallbackCopy(text) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          return Boolean(ok);
+        } catch (err) {
+          return false;
+        }
+      }
+
+      async function shareDriverInvite(driverName, statusEl) {
+        const cleanName = String(driverName || "").trim();
+        if (!cleanName) {
+          showToast("Vyberte nebo zadejte jméno řidiče pro pozvánku.", "warning");
+          return;
+        }
+
+        const matched = resolveMemberByName(cleanName);
+        const finalDriverName = matched ? matched.name : cleanName;
+        const room = getActiveRoom();
+        const roomName = room ? room.name : DEFAULT_ROOM_NAME;
+
+        let inviteUrl = window.location.href;
+        try {
+          const u = new URL(window.location.href);
+          u.searchParams.set("driver", finalDriverName);
+          inviteUrl = u.toString();
+        } catch (err) {
+          inviteUrl = window.location.href;
+        }
+
+        const inviteText =
+          `Pozvánka do TAXI DISPEČINK PRO (${roomName})\n` +
+          `Přihlášení přes řidiče: ${finalDriverName}\n` +
+          `Odkaz: ${inviteUrl}`;
+
+        const copied = await copyTextToClipboard(inviteText);
+        if (copied) {
+          if (statusEl) {
+            statusEl.textContent = `Zkopírováno: ${finalDriverName}`;
+            statusEl.classList.remove("hidden");
+            setTimeout(() => statusEl.classList.add("hidden"), 3000);
+          }
+          showToast(`Zkopírována pozvánka k přihlášení přes řidiče: ${finalDriverName}`, "success");
+        } else {
+          showToast("Nepodařilo se zkopírovat pozvánku do schránky.", "error");
+        }
+      }
+
+      function renderRoomSelects() {
+        const headerSel = byId("headerRoomSelect");
+        if (!headerSel) return;
+        headerSel.innerHTML = appState.rooms
+          .map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`)
+          .join("");
+        headerSel.value = appState.activeRoomId;
+      }
+
+      // Vykreslení přihlášených řidičů s barevnou září celé karty podle stavu
+      function renderLoggedMembersSection(onlineMembers, activeMember) {
+        const container = byId("loggedMembersList");
+        if (!container) return;
+
+        const statusMeta = {
+          free: {
+            text: "Volný",
+            cardCls: "driver-status-glow-free",
+            badgeCls: "border-[#10b981]/50 bg-[#10b981]/18 text-[#34d399]"
+          },
+          busy: {
+            text: "Na cestě",
+            cardCls: "driver-status-glow-busy",
+            badgeCls: "border-amber-400/55 bg-amber-400/20 text-amber-300"
+          },
+          break: {
+            text: "Pauza",
+            cardCls: "driver-status-glow-break",
+            badgeCls: "border-[#ef4444]/55 bg-[#ef4444]/20 text-rose-300"
+          }
+        };
+
+        if (!onlineMembers || onlineMembers.length === 0) {
+          container.innerHTML = `
+            <div class="rounded-2xl border border-dashed border-slate-800 bg-[#0d1422]/70 p-4 text-center text-xs text-[#94a3b8]">
+              Aktuálně není přihlášený žádný řidič.
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = onlineMembers
+          .map((member) => {
+            const stKey = normalizeDriverStatus(member.status);
+            const st = statusMeta[stKey] || statusMeta.free;
+            const isCurrent = Boolean(member.isLocal && activeMember && member.id === activeMember.id);
+            const selectedRing = isCurrent ? "driver-card-selected" : "";
+
+            const deviceBadge = member.isLocal
+              ? `<span class="rounded-full bg-[#070b12]/70 border border-[#10b981]/40 px-2 py-0.5 text-[10px] font-extrabold text-[#34d399]">Toto zařízení</span>`
+              : `<span class="rounded-full bg-[#070b12]/70 border border-slate-700/80 px-2 py-0.5 text-[10px] font-bold text-[#cbd5e1]">Jiné zařízení • ${escapeHtml(member.roomName || DEFAULT_ROOM_NAME)}</span>`;
+
+            return `
+              <div class="rounded-2xl ${st.cardCls} ${selectedRing} p-3.5 transition-all duration-200">
+                <div class="flex items-center justify-between gap-3 flex-wrap">
+                  <div class="flex items-center gap-3 min-w-0">
+                    ${renderAvatarHtml(member, "w-12 h-12 text-xs")}
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="font-black text-sm text-[#f1f5f9]">${escapeHtml(member.name)}</span>
+                        ${member.name === ADMIN_NAME ? `<span class="rounded-full bg-amber-400/20 border border-amber-400/45 px-2 py-0.5 text-[10px] font-extrabold text-amber-300">★ Správce</span>` : ""}
+                        ${isCurrent ? `<span class="rounded-full bg-[#38bdf8]/20 border border-[#38bdf8]/50 px-2 py-0.5 text-[10px] font-extrabold text-[#7dd3fc]">Vybrán</span>` : ""}
+                        <span class="rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${st.badgeCls}">${st.text}</span>
+                        ${deviceBadge}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      data-invite-member="${escapeHtml(member.name)}"
+                      title="Zkopírovat pozvánku přes tohoto řidiče"
+                      class="rounded-xl border border-[#38bdf8]/40 bg-[#070b12]/65 hover:bg-[#38bdf8]/20 px-2.5 py-1.5 text-[11px] font-bold text-[#7dd3fc] transition cursor-pointer"
+                    >
+                      📋 Pozvat
+                    </button>
+                    ${member.isLocal && !isCurrent ? `
+                      <button
+                        type="button"
+                        data-switch-member="${escapeHtml(member.id)}"
+                        class="rounded-xl border border-[#38bdf8]/45 bg-[#070b12]/65 hover:bg-[#38bdf8]/20 px-2.5 py-1.5 text-[11px] font-extrabold text-[#7dd3fc] transition cursor-pointer"
+                      >
+                        Přepnout
+                      </button>
+                    ` : ""}
+                    ${member.isLocal ? `
+                      <button
+                        type="button"
+                        data-logout-member="${escapeHtml(member.id)}"
+                        class="rounded-xl border border-[#ef4444]/40 bg-[#070b12]/65 hover:bg-[#ef4444]/20 hover:text-rose-200 px-2.5 py-1.5 text-[11px] font-bold text-[#cbd5e1] transition cursor-pointer"
+                      >
+                        Odhlásit
+                      </button>
+                    ` : ""}
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 mt-3 pt-2.5 border-t border-white/10 flex-wrap">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-[#cbd5e1]/80 mr-1">Stav:</span>
+                  <button
+                    type="button"
+                    data-set-status="${escapeHtml(member.id)}|free"
+                    class="rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition cursor-pointer ${stKey === "free" ? "bg-[#10b981] text-slate-950 shadow-sm" : "bg-[#070b12]/65 text-[#cbd5e1] hover:bg-[#070b12]"}"
+                  >
+                    Volný
+                  </button>
+                  <button
+                    type="button"
+                    data-set-status="${escapeHtml(member.id)}|busy"
+                    class="rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition cursor-pointer ${stKey === "busy" ? "bg-amber-400 text-slate-950 shadow-sm" : "bg-[#070b12]/65 text-[#cbd5e1] hover:bg-[#070b12]"}"
+                  >
+                    Na cestě
+                  </button>
+                  <button
+                    type="button"
+                    data-set-status="${escapeHtml(member.id)}|break"
+                    class="rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition cursor-pointer ${stKey === "break" ? "bg-[#ef4444] text-white shadow-sm" : "bg-[#070b12]/65 text-[#cbd5e1] hover:bg-[#070b12]"}"
+                  >
+                    Pauza
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        container.querySelectorAll("[data-invite-member]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const name = btn.getAttribute("data-invite-member") || "";
+            shareDriverInvite(name, null);
+          });
+        });
+
+        container.querySelectorAll("[data-switch-member]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-switch-member");
+            appState.activeMemberId = id;
+            await saveState({}, false);
+            renderAll();
+            const m = appState.members.find((x) => x.id === id);
+            if (m) showToast(`Přepnuto na profil: ${m.name}`, "info");
+          });
+        });
+
+        container.querySelectorAll("[data-logout-member]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-logout-member");
+            const target = appState.members.find((x) => x.id === id);
+            appState.loggedInIds = appState.loggedInIds.filter((x) => x !== id);
+            if (appState.activeMemberId === id) {
+              appState.activeMemberId = appState.loggedInIds[0] || null;
+            }
+            await saveState({}, false);
+            await removeMemberPresenceFromCloud(id);
+            renderAll();
+            if (target) showToast(`${target.name} byl odhlášen.`, "info");
+          });
+        });
+
+        container.querySelectorAll("[data-set-status]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const [id, rawSt] = (btn.getAttribute("data-set-status") || "").split("|");
+            const st = normalizeDriverStatus(rawSt);
+            const member = appState.members.find((x) => x.id === id);
+            if (member) {
+              member.status = st;
+              if (presenceMap[id]) {
+                presenceMap[id] = {
+                  ...presenceMap[id],
+                  status: st,
+                  lastSeen: Date.now()
+                };
+              }
+              await saveState({}, true);
+              if (appState.loggedInIds.includes(id)) {
+                await publishLocalPresenceToCloud([id]);
+              }
+              renderAll();
+            }
+          });
+        });
+      }
+
+      function renderAssignedDriverSelect(onlineMembers) {
+        const sel = byId("orderAssignedSelect");
+        if (!sel) return;
+        const prevVal = sel.value;
+        const options = [
+          `<option value="">— Nepřiřazeno —</option>`,
+          ...onlineMembers.map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}</option>`)
+        ];
+        sel.innerHTML = options.join("");
+        if (prevVal && onlineMembers.some((m) => m.name === prevVal)) {
+          sel.value = prevVal;
+        }
+      }
+
+      function renderMetricsAndOrders(onlineMembers) {
+        const orders = getRoomOrders();
+        const activeOrders = orders.filter((o) => ["new", "assigned", "enroute"].includes(o.status));
+
+        const metricOrdersCountEl = byId("metricOrdersCount");
+        if (metricOrdersCountEl) metricOrdersCountEl.textContent = String(orders.length);
+
+        const metricActiveOrdersCountEl = byId("metricActiveOrdersCount");
+        if (metricActiveOrdersCountEl) metricActiveOrdersCountEl.textContent = String(activeOrders.length);
+
+        const metricLoggedMembersCountEl = byId("metricLoggedMembersCount");
+        if (metricLoggedMembersCountEl) metricLoggedMembersCountEl.textContent = String(onlineMembers.length);
+
+        const tabs = [
+          { key: "all", label: `Vše (${orders.length})` },
+          { key: "new", label: "Nová" },
+          { key: "assigned", label: "Přiřazená" },
+          { key: "enroute", label: "Na cestě" },
+          { key: "done", label: "Dokončená" },
+          { key: "cancelled", label: "Zrušená" }
+        ];
+
+        const tabsEl = byId("statusTabsContainer");
+        if (tabsEl) {
+          tabsEl.innerHTML = tabs
+            .map((t) => {
+              const active = uiState.statusFilter === t.key;
+              return `
+                <button
+                  type="button"
+                  data-status-tab="${t.key}"
+                  class="rounded-xl px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${active ? "bg-amber-400 text-slate-950" : "bg-slate-950 border border-slate-800 text-slate-300 hover:bg-slate-800"}"
+                >
+                  ${t.label}
+                </button>
+              `;
+            })
+            .join("");
+
+          tabsEl.querySelectorAll("[data-status-tab]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              uiState.statusFilter = btn.getAttribute("data-status-tab") || "all";
+              renderMetricsAndOrders(onlineMembers);
+            });
+          });
+        }
+
+        const searchNorm = normalizeDiacritics(uiState.searchQuery);
+        const filtered = orders.filter((o) => {
+          if (uiState.statusFilter !== "all" && o.status !== uiState.statusFilter) return false;
+          if (uiState.hideFinished && (o.status === "done" || o.status === "cancelled")) return false;
+          if (!searchNorm) return true;
+          const hay = normalizeDiacritics(
+            `${o.customerName || ""} ${o.customerPhone || ""} ${o.from || ""} ${o.to || ""} ${o.assignedDriver || ""} ${o.note || ""}`
+          );
+          return hay.includes(searchNorm);
+        });
+
+        const listEl = byId("ordersListContainer");
+        if (!listEl) return;
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `
+            <div class="rounded-2xl border border-dashed border-slate-800 bg-slate-950/60 p-8 text-center">
+              <p class="text-sm font-bold text-slate-300">Žádné zakázky k zobrazení</p>
+              <p class="text-xs text-slate-500 mt-1">Zadejte novou zakázku vlevo nebo změňte filtr.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const statusMeta = {
+          new: { label: "Nová", cls: "border-[#38bdf8]/40 bg-[#38bdf8]/12 text-[#38bdf8]" },
+          assigned: { label: "Přiřazená", cls: "border-[#60a5fa]/40 bg-[#60a5fa]/12 text-[#60a5fa]" },
+          enroute: { label: "Na cestě", cls: "border-amber-400/45 bg-amber-400/15 text-amber-300" },
+          done: { label: "Dokončená", cls: "border-[#10b981]/40 bg-[#10b981]/12 text-[#10b981]" },
+          cancelled: { label: "Zrušená", cls: "border-[#ef4444]/40 bg-[#ef4444]/12 text-[#ef4444]" }
+        };
+
+        listEl.innerHTML = filtered
+          .map((order) => {
+            const st = statusMeta[order.status] || statusMeta.new;
+            const isActiveOrder = ["new", "assigned", "enroute"].includes(order.status);
+            const telHref = sanitizeTelHref(order.customerPhone);
+            const phoneBadgeHtml = order.customerPhone
+              ? (telHref
+                  ? `<a href="${escapeHtml(telHref)}" class="inline-flex items-center gap-1 rounded-lg border border-[#38bdf8]/35 bg-[#38bdf8]/10 hover:bg-[#38bdf8]/20 px-2 py-0.5 text-xs font-bold text-[#7dd3fc] underline decoration-[#38bdf8]/40 underline-offset-2 transition">📞 ${escapeHtml(order.customerPhone)}</a>`
+                  : `<span class="text-xs font-semibold text-[#94a3b8]">• ${escapeHtml(order.customerPhone)}</span>`)
+              : "";
+
+            const driverOptions = [
+              `<option value="">— Nepřiřazeno —</option>`,
+              ...onlineMembers.map(
+                (m) => `<option value="${escapeHtml(m.name)}" ${order.assignedDriver === m.name ? "selected" : ""}>${escapeHtml(m.name)}</option>`
+              )
+            ];
+            if (order.assignedDriver && !onlineMembers.some((m) => m.name === order.assignedDriver)) {
+              driverOptions.push(`<option value="${escapeHtml(order.assignedDriver)}" selected>${escapeHtml(order.assignedDriver)} (offline)</option>`);
+            }
+
+            return `
+              <article class="rounded-2xl ${isActiveOrder ? "dispatch-order-highlight bg-[#0d1422]/95" : "border border-slate-800/90 bg-[#0d1422]/85"} p-4 space-y-3 hover:border-slate-700 transition">
+                <div class="flex items-start justify-between gap-3 flex-wrap">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-black text-base text-[#f1f5f9]">${escapeHtml(order.customerName)}</span>
+                      ${phoneBadgeHtml}
+                      <span class="rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${st.cls}">${st.label}</span>
+                    </div>
+                    <p class="text-[11px] text-[#64748b] mt-0.5">Přijato: ${escapeHtml(order.createdAtLabel || "")}</p>
+                  </div>
+
+                  <div class="text-right">
+                    <p class="tabular-nums-ui text-sm font-black text-[#38bdf8]">
+                      ${Number(order.distanceKm || 0).toFixed(1)} km • ~${Number(order.durationMin || 0)} min
+                    </p>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-slate-800/80 bg-[#111a2d]/85 p-3 text-xs">
+                  <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#10b981] block">Odkud</span>
+                    <span class="font-bold text-[#f1f5f9]">${escapeHtml(order.from)}</span>
+                  </div>
+                  <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#38bdf8] block">Kam</span>
+                    <span class="font-bold text-[#f1f5f9]">${escapeHtml(order.to)}</span>
+                  </div>
+                </div>
+
+                ${order.note ? `<p class="text-xs text-[#cbd5e1] bg-[#111a2d]/65 rounded-xl px-3 py-2 border border-slate-800/70">📝 ${escapeHtml(order.note)}</p>` : ""}
+
+                <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-slate-800/80">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <select
+                      data-order-driver="${escapeHtml(order.id)}"
+                      aria-label="Přiřazený řidič zakázky"
+                      class="rounded-xl border border-slate-700/80 bg-[#111a2d] px-2.5 py-1.5 text-xs font-bold text-[#f1f5f9] focus:border-amber-400 focus:outline-none"
+                    >
+                      ${driverOptions.join("")}
+                    </select>
+
+                    <select
+                      data-order-status="${escapeHtml(order.id)}"
+                      aria-label="Stav zakázky"
+                      class="rounded-xl border border-slate-700/80 bg-[#111a2d] px-2.5 py-1.5 text-xs font-bold text-[#f1f5f9] focus:border-amber-400 focus:outline-none"
+                    >
+                      <option value="new" ${order.status === "new" ? "selected" : ""}>Nová</option>
+                      <option value="assigned" ${order.status === "assigned" ? "selected" : ""}>Přiřazená</option>
+                      <option value="enroute" ${order.status === "enroute" ? "selected" : ""}>Na cestě</option>
+                      <option value="done" ${order.status === "done" ? "selected" : ""}>Dokončená</option>
+                      <option value="cancelled" ${order.status === "cancelled" ? "selected" : ""}>Zrušená</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-delete-order="${escapeHtml(order.id)}"
+                    class="rounded-xl border border-[#ef4444]/35 bg-[#ef4444]/10 hover:bg-[#ef4444]/20 px-3 py-1.5 text-xs font-bold text-[#ef4444] transition cursor-pointer"
+                  >
+                    Smazat
+                  </button>
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+
+        listEl.querySelectorAll("[data-order-driver]").forEach((sel) => {
+          sel.addEventListener("change", async () => {
+            const id = sel.getAttribute("data-order-driver");
+            const roomOrders = getRoomOrders();
+            const order = roomOrders.find((o) => o.id === id);
+            if (!order) return;
+            order.assignedDriver = sel.value;
+            if (sel.value && order.status === "new") {
+              order.status = "assigned";
+            }
+            await saveState({}, true);
+            renderAll();
+          });
+        });
+
+        listEl.querySelectorAll("[data-order-status]").forEach((sel) => {
+          sel.addEventListener("change", async () => {
+            const id = sel.getAttribute("data-order-status");
+            const roomOrders = getRoomOrders();
+            const order = roomOrders.find((o) => o.id === id);
+            if (!order) return;
+            order.status = normalizeOrderStatus(sel.value);
+            await saveState({}, true);
+            renderAll();
+          });
+        });
+
+        listEl.querySelectorAll("[data-delete-order]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-delete-order");
+            const roomId = appState.activeRoomId;
+            appState.ordersByRoom[roomId] = getRoomOrders(roomId).filter((o) => o.id !== id);
+            await saveState({}, true);
+            renderAll();
+            showToast("Zakázka byla odstraněna.", "info");
+          });
+        });
+      }
+
+      // Modální okna
+      function openAddMemberModal() {
+        setHidden("modalLoginErrorBox", true);
+        const uInp = byId("modalLoginUserInput");
+        const pInp = byId("modalLoginPasswordInput");
+        if (uInp) uInp.value = "";
+        if (pInp) pInp.value = "";
+        renderDriverPickers();
+        setHidden("addMemberModal", false);
+      }
+
+      function closeAddMemberModal() {
+        setHidden("addMemberModal", true);
+      }
+
+      function openAdminModal() {
+        if (!isCurrentSessionAdmin()) {
+          showToast("Správu týmu a místností má pouze hlavní správce.", "warning");
+          return;
+        }
+        setHidden("adminAddMemberError", true);
+        renderAdminModalLists();
+        setHidden("adminModal", false);
+      }
+
+      function closeAdminModal() {
+        setHidden("adminModal", true);
+      }
+
+      function renderAdminModalLists() {
+        const membersContainer = byId("adminMembersList");
+        if (membersContainer) {
+          membersContainer.innerHTML = appState.members
+            .map((m) => {
+              const isMainAdmin = m.name === ADMIN_NAME;
+              return `
+                <div class="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-slate-800 bg-slate-900/90 px-3.5 py-2.5">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    ${renderAvatarHtml(m, "w-9 h-9 text-[11px]")}
+                    <div class="min-w-0">
+                      <p class="text-xs font-black text-white truncate">${escapeHtml(m.name)} ${isMainAdmin ? `<span class="text-amber-300">(★ Hlavní správce)</span>` : ""}</p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-admin-reset-pass="${escapeHtml(m.name)}"
+                      class="rounded-lg border border-amber-400/35 bg-amber-400/10 hover:bg-amber-400/20 px-2.5 py-1 text-[11px] font-bold text-amber-300 transition cursor-pointer"
+                    >
+                      Obnovit heslo
+                    </button>
+                    ${!isMainAdmin ? `
+                      <button
+                        type="button"
+                        data-admin-remove-member="${escapeHtml(m.id)}"
+                        class="rounded-lg border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1 text-[11px] font-bold text-rose-300 transition cursor-pointer"
+                      >
+                        Odebrat
+                      </button>
+                    ` : ""}
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+
+          membersContainer.querySelectorAll("[data-admin-reset-pass]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              const name = btn.getAttribute("data-admin-reset-pass");
+              await resetUserPasswordToInitial(name);
+              showToast(`Heslo pro ${name} bylo obnoveno na výchozí hodnotu.`, "success");
+            });
+          });
+
+          membersContainer.querySelectorAll("[data-admin-remove-member]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              const id = btn.getAttribute("data-admin-remove-member");
+              const target = appState.members.find((x) => x.id === id);
+              if (!target || target.name === ADMIN_NAME) return;
+              appState.members = appState.members.filter((x) => x.id !== id);
+              appState.loggedInIds = appState.loggedInIds.filter((x) => x !== id);
+              if (appState.activeMemberId === id) {
+                appState.activeMemberId = appState.loggedInIds[0] || null;
+              }
+              await saveState({}, true);
+              await removeMemberPresenceFromCloud(id);
+              renderAdminModalLists();
+              renderAll();
+              showToast(`Řidič ${target.name} byl odebrán.`, "info");
+            });
+          });
+        }
+
+        const roomsContainer = byId("adminRoomsList");
+        if (roomsContainer) {
+          roomsContainer.innerHTML = appState.rooms
+            .map((room, index) => {
+              const isDefault = index === 0;
+              return `
+                <div class="flex items-center justify-between gap-2 flex-wrap rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-2">
+                  <input
+                    type="text"
+                    maxlength="40"
+                    data-room-rename-input="${escapeHtml(room.id)}"
+                    value="${escapeHtml(room.name)}"
+                    class="flex-1 min-w-[160px] rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-bold text-white focus:border-sky-400 focus:outline-none"
+                  />
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-room-save-name="${escapeHtml(room.id)}"
+                      class="rounded-lg bg-sky-500 hover:bg-sky-400 px-2.5 py-1 text-[11px] font-black text-slate-950 transition cursor-pointer"
+                    >
+                      Přejmenovat
+                    </button>
+                    <button
+                      type="button"
+                      data-room-activate="${escapeHtml(room.id)}"
+                      class="rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-[11px] font-bold text-slate-200 transition cursor-pointer"
+                    >
+                      Přepnout
+                    </button>
+                    ${!isDefault ? `
+                      <button
+                        type="button"
+                        data-room-delete="${escapeHtml(room.id)}"
+                        class="rounded-lg border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1 text-[11px] font-bold text-rose-300 transition cursor-pointer"
+                      >
+                        Smazat
+                      </button>
+                    ` : ""}
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+
+          roomsContainer.querySelectorAll("[data-room-save-name]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              const roomId = btn.getAttribute("data-room-save-name");
+              const input = roomsContainer.querySelector(`[data-room-rename-input="${roomId}"]`);
+              const newName = input ? input.value.trim() : "";
+              if (!newName) {
+                showToast("Název místnosti nesmí být prázdný.", "error");
+                return;
+              }
+              const room = appState.rooms.find((r) => r.id === roomId);
+              if (room) {
+                room.name = newName;
+                await saveState({}, true);
+                await publishLocalPresenceToCloud();
+                renderAll();
+                renderAdminModalLists();
+                showToast(`Místnost přejmenována na „${newName}“.`, "success");
+              }
+            });
+          });
+
+          roomsContainer.querySelectorAll("[data-room-activate]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              const roomId = btn.getAttribute("data-room-activate");
+              appState.activeRoomId = roomId;
+              await saveState({}, true);
+              await publishLocalPresenceToCloud();
+              renderAll();
+              closeAdminModal();
+            });
+          });
+
+          roomsContainer.querySelectorAll("[data-room-delete]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              const roomId = btn.getAttribute("data-room-delete");
+              if (appState.rooms.length <= 1 || appState.rooms[0].id === roomId) {
+                showToast("Hlavní místnost nelze smazat.", "warning");
+                return;
+              }
+              appState.rooms = appState.rooms.filter((r) => r.id !== roomId);
+              delete appState.ordersByRoom[roomId];
+              if (appState.activeRoomId === roomId) {
+                appState.activeRoomId = appState.rooms[0].id;
+              }
+              await saveState({}, true);
+              await publishLocalPresenceToCloud();
+              renderAll();
+              renderAdminModalLists();
+              showToast("Místnost byla smazána.", "info");
+            });
+          });
+        }
+      }
+
+      function openSettingsModal() {
+        const loggedMembers = getLoggedMembers();
+        const activeMember = getActiveMember();
+
+        const photoSel = byId("settingsPhotoUserSelect");
+        if (photoSel) {
+          photoSel.innerHTML = loggedMembers
+            .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`)
+            .join("");
+          photoSel.value = activeMember ? activeMember.id : (loggedMembers[0]?.id || "");
+          uiState.pendingSettingsPhotoTargetId = photoSel.value;
+          uiState.pendingSettingsPhoto = photoMap[photoSel.value] || "";
+        }
+
+        const photoFileInp = byId("settingsPhotoFileInput");
+        if (photoFileInp) photoFileInp.value = "";
+        renderSettingsPhotoPreview();
+
+        const pwdSel = byId("pwdUserSelect");
+        if (pwdSel) {
+          pwdSel.innerHTML = loggedMembers
+            .map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}</option>`)
+            .join("");
+          if (activeMember) {
+            pwdSel.value = activeMember.name;
+          }
+        }
+
+        const cInp = byId("pwdCurrentInput");
+        const nInp = byId("pwdNewInput");
+        const fInp = byId("pwdConfirmInput");
+        if (cInp) cInp.value = "";
+        if (nInp) nInp.value = "";
+        if (fInp) fInp.value = "";
+        setHidden("pwdStatusMessage", true);
+
+        const soundCb = byId("soundEnabledCheckbox");
+        if (soundCb) soundCb.checked = Boolean(appState.soundEnabled);
+
+        setHidden("settingsModal", false);
+      }
+
+      function closeSettingsModal() {
+        setHidden("settingsModal", true);
+      }
+
+      function renderSettingsPhotoPreview() {
+        const targetId = uiState.pendingSettingsPhotoTargetId;
+        const member = appState.members.find((m) => m.id === targetId);
+        const box = byId("settingsPhotoPreview");
+        if (!box) return;
+        if (!member) {
+          box.innerHTML = "";
+          return;
+        }
+        if (uiState.pendingSettingsPhoto) {
+          box.innerHTML = `<img src="${escapeHtml(uiState.pendingSettingsPhoto)}" alt="${escapeHtml(member.name)}" class="w-full h-full object-cover" />`;
+        } else {
+          box.innerHTML = `<span>${escapeHtml(getInitials(member.name))}</span>`;
+        }
+      }
+
+      function readImageFileAsDataUrl(file, callback) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 240;
+            let w = img.width;
+            let h = img.height;
+            if (w > h && w > maxDim) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else if (h >= w && h > maxDim) {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, w);
+            canvas.height = Math.max(1, h);
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            callback(canvas.toDataURL("image/jpeg", 0.82));
+          };
+          img.src = String(ev.target?.result || "");
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function countOrdersInState(stateObj) {
+        if (!stateObj || !stateObj.ordersByRoom) return 0;
+        return Object.values(stateObj.ordersByRoom).reduce(
+          (sum, list) => sum + (Array.isArray(list) ? list.length : 0),
+          0
+        );
+      }
+
+      // Živá synchronizace s Firebase Realtime Database
+      async function syncFromCloud({ initialBootstrap = false } = {}) {
+        try {
+          const [remoteState, remotePasswords, remotePhotos, remotePresence] = await Promise.all([
+            fbGet("/state").catch(() => null),
+            fbGet("/passwords").catch(() => null),
+            fbGet("/photos").catch(() => null),
+            fbGet("/presence").catch(() => null)
+          ]);
+
+          setCloudBadge("online");
+
+          let changed = false;
+          let newOrderArrived = false;
+
+          if (remotePasswords && typeof remotePasswords === "object") {
+            const cleanedPwd = {};
+            Object.keys(remotePasswords).forEach((k) => {
+              if (typeof remotePasswords[k] === "string" && remotePasswords[k].trim()) {
+                cleanedPwd[String(k).toLowerCase()] = remotePasswords[k].trim();
+              }
+            });
+            const pwdSig = JSON.stringify(cleanedPwd);
+            if (Object.keys(cleanedPwd).length > 0 && pwdSig !== lastKnownRemotePasswordsSignature) {
+              passwordMap = cleanedPwd;
+              savePasswordMapLocal(passwordMap);
+              lastKnownRemotePasswordsSignature = pwdSig;
+              changed = true;
+            }
+          } else if (initialBootstrap) {
+            await savePasswordMap(passwordMap, true);
+          }
+
+          if (remotePhotos && typeof remotePhotos === "object") {
+            const photoSig = JSON.stringify(remotePhotos);
+            if (photoSig !== lastKnownRemotePhotosSignature) {
+              photoMap = remotePhotos;
+              savePhotoMapLocal(photoMap);
+              lastKnownRemotePhotosSignature = photoSig;
+              changed = true;
+            }
+          } else if (initialBootstrap && Object.keys(photoMap).length > 0) {
+            await savePhotoMap(photoMap, true);
+          }
+
+          const cleanedRemotePresence = sanitizePresenceMap(remotePresence);
+          const localSet = new Set(appState.loggedInIds);
+          Object.keys(presenceMap).forEach((mId) => {
+            const existing = presenceMap[mId];
+            if (existing && existing.deviceId === DEVICE_INSTANCE_ID && localSet.has(mId)) {
+              cleanedRemotePresence[mId] = existing;
+            }
+          });
+          const presSig = JSON.stringify(cleanedRemotePresence);
+          if (presSig !== lastKnownRemotePresenceSignature) {
+            presenceMap = cleanedRemotePresence;
+            savePresenceMapLocal(presenceMap);
+            lastKnownRemotePresenceSignature = presSig;
+            changed = true;
+          }
+
+          if (remoteState && typeof remoteState === "object") {
+            const currentSession = {
+              loggedInIds: appState.loggedInIds,
+              activeMemberId: appState.activeMemberId
+            };
+            const parsedRemote = parseStateObject(remoteState, currentSession);
+            const remoteSig = JSON.stringify(buildSharedCloudState(parsedRemote));
+            if (remoteSig !== lastKnownRemoteStateSignature) {
+              const prevOrdersCount = countOrdersInState(appState);
+              const nextOrdersCount = countOrdersInState(parsedRemote);
+
+              isApplyingRemoteUpdate = true;
+              appState = parsedRemote;
+              saveStateLocal(appState);
+              isApplyingRemoteUpdate = false;
+
+              lastKnownRemoteStateSignature = remoteSig;
+              changed = true;
+
+              if (!initialBootstrap && nextOrdersCount > prevOrdersCount && appState.loggedInIds.length > 0) {
+                newOrderArrived = true;
+              }
+            }
+          } else if (initialBootstrap) {
+            await saveState({}, true);
+          }
+
+          const currentOnlineIdsSig = JSON.stringify(getAllOnlineMembers().map((m) => `${m.id}:${m.status}:${m.roomName}`));
+          if (currentOnlineIdsSig !== lastKnownOnlineIdsSignature) {
+            lastKnownOnlineIdsSignature = currentOnlineIdsSig;
+            changed = true;
+          }
+
+          if (changed) {
+            renderAll();
+            if (newOrderArrived) {
+              playDoubleChime();
+              showToast("Dorazila nová zakázka ze živé synchronizace!", "warning");
+            }
+          }
+        } catch (err) {
+          setCloudBadge("offline");
+        }
+      }
+
+      function on(elOrId, eventName, handler) {
+        const el = typeof elOrId === "string" ? byId(elOrId) : elOrId;
+        if (el) el.addEventListener(eventName, handler);
+      }
+
+      function bindEvents() {
+        on("toggleLoginPasswordBtn", "click", () => {
+          const inp = byId("loginPasswordInput");
+          if (inp) inp.type = inp.type === "password" ? "text" : "password";
+        });
+
+        on("loginUserInput", "input", (e) => {
+          const inviteInp = byId("inviteDriverInput");
+          if (inviteInp && !inviteInp.dataset.manualEdit) {
+            inviteInp.value = e.target.value;
+          }
+          renderDriverPickers();
+        });
+
+        on("modalLoginUserInput", "input", () => {
+          renderDriverPickers();
+        });
+
+        on("inviteDriverInput", "input", (e) => {
+          e.target.dataset.manualEdit = e.target.value.trim() ? "1" : "";
+        });
+
+        on("copyLoginInviteBtn", "click", () => {
+          const inviteInp = byId("inviteDriverInput");
+          const loginInp = byId("loginUserInput");
+          const chosen = (inviteInp && inviteInp.value.trim()) || (loginInp && loginInp.value.trim()) || "";
+          shareDriverInvite(chosen, byId("loginInviteStatus"));
+        });
+
+        on("modalCopyInviteBtn", "click", () => {
+          const modalInp = byId("modalLoginUserInput");
+          const chosen = modalInp ? modalInp.value.trim() : "";
+          shareDriverInvite(chosen, null);
+        });
+
+        on("loginForm", "submit", async (e) => {
+          e.preventDefault();
+          const rawName = (byId("loginUserInput")?.value || "").trim();
+          const password = byId("loginPasswordInput")?.value || "";
+          const errBox = byId("loginErrorBox");
+
+          if (!rawName) {
+            if (errBox) {
+              errBox.textContent = "Vyberte řidiče ze seznamu nebo zadejte jméno.";
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+
+          await refreshPasswordsFromCloud();
+
+          const member = resolveMemberByName(rawName);
+          if (!member) {
+            if (errBox) {
+              errBox.textContent = "Zadané jméno nebylo nalezeno.";
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+
+          if (!verifyUserPassword(member.name, password)) {
+            if (errBox) {
+              errBox.textContent = `Nesprávné heslo pro uživatele ${member.name}.`;
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+
+          if (!appState.loggedInIds.includes(member.id)) {
+            appState.loggedInIds.push(member.id);
+          }
+          appState.activeMemberId = member.id;
+          setHidden(errBox, true);
+          const pwdInp = byId("loginPasswordInput");
+          if (pwdInp) pwdInp.value = "";
+          await saveState({}, false);
+          await publishLocalPresenceToCloud();
+          await syncFromCloud();
+          renderAll();
+          window.scrollTo({ top: 0, behavior: "auto" });
+          showToast(`Přihlášen jako ${member.name}`, "success");
+        });
+
+        on("toggleSoundHeaderBtn", "click", async () => {
+          appState.soundEnabled = !appState.soundEnabled;
+          await saveState({}, true);
+          renderAll();
+          if (appState.soundEnabled) {
+            playDoubleChime();
+          }
+          showToast(appState.soundEnabled ? "Zvukové upozornění zapnuto." : "Zvukové upozornění ztlumeno.", "info");
+        });
+
+        on("openAddMemberModalBtn", "click", openAddMemberModal);
+        on("panelAddMemberBtn", "click", openAddMemberModal);
+        on("closeAddMemberModalBtn", "click", closeAddMemberModal);
+        on("cancelAddMemberModalBtn", "click", closeAddMemberModal);
+
+        on("modalLoginForm", "submit", async (e) => {
+          e.preventDefault();
+          const rawName = (byId("modalLoginUserInput")?.value || "").trim();
+          const password = byId("modalLoginPasswordInput")?.value || "";
+          const errBox = byId("modalLoginErrorBox");
+
+          if (!rawName) {
+            if (errBox) {
+              errBox.textContent = "Vyberte řidiče ze seznamu nebo zadejte jméno.";
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+
+          await refreshPasswordsFromCloud();
+
+          const member = resolveMemberByName(rawName);
+          if (!member) {
+            if (errBox) {
+              errBox.textContent = "Zadané jméno nebylo nalezeno.";
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+
+          if (!verifyUserPassword(member.name, password)) {
+            if (errBox) {
+              errBox.textContent = `Nesprávné heslo pro uživatele ${member.name}.`;
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+
+          if (!appState.loggedInIds.includes(member.id)) {
+            appState.loggedInIds.push(member.id);
+          }
+          appState.activeMemberId = member.id;
+          closeAddMemberModal();
+          await saveState({}, false);
+          await publishLocalPresenceToCloud();
+          await syncFromCloud();
+          renderAll();
+          showToast(`${member.name} byl přihlášen.`, "success");
+        });
+
+        on("logoutAllBtn", "click", async () => {
+          const idsToRemove = [...appState.loggedInIds];
+          appState.loggedInIds = [];
+          appState.activeMemberId = null;
+          await saveState({}, false);
+          await removeMembersPresenceFromCloud(idsToRemove);
+          renderAll();
+          window.scrollTo({ top: 0, behavior: "auto" });
+          showToast("Směna byla odhlášena.", "info");
+        });
+
+        on("headerRoomSelect", "change", async (e) => {
+          appState.activeRoomId = e.target.value;
+          await saveState({}, true);
+          await publishLocalPresenceToCloud();
+          renderAll();
+          const room = getActiveRoom();
+          if (room) showToast(`Místnost: ${room.name}`, "info");
+        });
+
+        on("openAdminModalBtn", "click", openAdminModal);
+        on("closeAdminModalBtn", "click", closeAdminModal);
+
+        on("adminAddMemberForm", "submit", async (e) => {
+          e.preventDefault();
+          const nameInput = byId("adminNewMemberName");
+          const pwdInput = byId("adminNewMemberPassword");
+          const autoLogin = Boolean(byId("adminNewMemberAutoLogin")?.checked);
+          const errBox = byId("adminAddMemberError");
+
+          const name = (nameInput?.value || "").trim();
+          const customPwd = (pwdInput?.value || "").trim();
+
+          if (!name) {
+            if (errBox) {
+              errBox.textContent = "Zadejte jméno nového řidiče.";
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+          if (appState.members.some((m) => m.name.toLowerCase() === name.toLowerCase())) {
+            if (errBox) {
+              errBox.textContent = `Člen se jménem „${name}“ již existuje.`;
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+          if (customPwd && customPwd.length < 4) {
+            if (errBox) {
+              errBox.textContent = "Vlastní heslo musí mít alespoň 4 znaky (nebo nechte pole prázdné pro výchozí heslo).";
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+
+          setHidden(errBox, true);
+          const newId = "driver_" + Date.now();
+          appState.members.push({
+            id: newId,
+            name,
+            role: "driver",
+            status: "free"
+          });
+
+          if (customPwd) {
+            await setUserPassword(name, customPwd);
+          } else {
+            await resetUserPasswordToInitial(name);
+          }
+
+          if (autoLogin) {
+            appState.loggedInIds.push(newId);
+            appState.activeMemberId = newId;
+          }
+
+          if (nameInput) nameInput.value = "";
+          if (pwdInput) pwdInput.value = "";
+          await saveState({}, true);
+          if (autoLogin) {
+            await publishLocalPresenceToCloud();
+          }
+          renderAdminModalLists();
+          renderAll();
+          showToast(`Řidič ${name} byl přidán do týmu.`, "success");
+        });
+
+        on("adminCreateRoomBtn", "click", async () => {
+          const inp = byId("adminCreateRoomInput");
+          const roomName = (inp?.value || "").trim();
+          if (!roomName) {
+            showToast("Zadejte název nové místnosti.", "error");
+            return;
+          }
+          const newId = "room_" + Date.now();
+          appState.rooms.push({ id: newId, name: roomName });
+          appState.ordersByRoom[newId] = [];
+          appState.activeRoomId = newId;
+          if (inp) inp.value = "";
+          await saveState({}, true);
+          await publishLocalPresenceToCloud();
+          renderAdminModalLists();
+          renderAll();
+          showToast(`Vytvořena nová místnost „${roomName}“.`, "success");
+        });
+
+        on("openSettingsModalBtn", "click", openSettingsModal);
+        on("closeSettingsModalBtn", "click", closeSettingsModal);
+
+        on("settingsPhotoUserSelect", "change", (e) => {
+          uiState.pendingSettingsPhotoTargetId = e.target.value;
+          uiState.pendingSettingsPhoto = photoMap[e.target.value] || "";
+          const fileInp = byId("settingsPhotoFileInput");
+          if (fileInp) fileInp.value = "";
+          renderSettingsPhotoPreview();
+        });
+
+        on("settingsPhotoFileInput", "change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          readImageFileAsDataUrl(file, (dataUrl) => {
+            uiState.pendingSettingsPhoto = dataUrl;
+            renderSettingsPhotoPreview();
+          });
+        });
+
+        on("settingsRemovePhotoBtn", "click", () => {
+          uiState.pendingSettingsPhoto = "";
+          const fileInp = byId("settingsPhotoFileInput");
+          if (fileInp) fileInp.value = "";
+          renderSettingsPhotoPreview();
+        });
+
+        on("settingsSavePhotoBtn", "click", async () => {
+          const targetId = uiState.pendingSettingsPhotoTargetId;
+          if (!targetId) return;
+          if (uiState.pendingSettingsPhoto) {
+            photoMap[targetId] = uiState.pendingSettingsPhoto;
+          } else {
+            delete photoMap[targetId];
+          }
+          await savePhotoMap(photoMap, true);
+          emitSync("photos_updated");
+          renderAll();
+          const member = appState.members.find((m) => m.id === targetId);
+          showToast(`Profilová fotka pro ${member ? member.name : "uživatele"} byla uložena.`, "success");
+        });
+
+        on("changePasswordForm", "submit", async (e) => {
+          e.preventDefault();
+          const targetName = byId("pwdUserSelect")?.value || "";
+          const curPwd = byId("pwdCurrentInput")?.value || "";
+          const newPwd = (byId("pwdNewInput")?.value || "").trim();
+          const confPwd = (byId("pwdConfirmInput")?.value || "").trim();
+          const statusEl = byId("pwdStatusMessage");
+
+          if (statusEl) {
+            statusEl.className = "rounded-xl px-3 py-2 text-xs font-semibold border";
+          }
+
+          await refreshPasswordsFromCloud();
+
+          if (!verifyUserPassword(targetName, curPwd)) {
+            if (statusEl) {
+              statusEl.classList.add("border-rose-500/40", "bg-rose-950/60", "text-rose-200");
+              statusEl.textContent = "Aktuální heslo není správné.";
+              statusEl.classList.remove("hidden");
+            }
+            return;
+          }
+          if (newPwd.length < 4) {
+            if (statusEl) {
+              statusEl.classList.add("border-rose-500/40", "bg-rose-950/60", "text-rose-200");
+              statusEl.textContent = "Nové heslo musí mít alespoň 4 znaky.";
+              statusEl.classList.remove("hidden");
+            }
+            return;
+          }
+          if (newPwd !== confPwd) {
+            if (statusEl) {
+              statusEl.classList.add("border-rose-500/40", "bg-rose-950/60", "text-rose-200");
+              statusEl.textContent = "Nové heslo a jeho potvrzení se neshodují.";
+              statusEl.classList.remove("hidden");
+            }
+            return;
+          }
+
+          await setUserPassword(targetName, newPwd);
+          const cInp = byId("pwdCurrentInput");
+          const nInp = byId("pwdNewInput");
+          const fInp = byId("pwdConfirmInput");
+          if (cInp) cInp.value = "";
+          if (nInp) nInp.value = "";
+          if (fInp) fInp.value = "";
+
+          if (statusEl) {
+            statusEl.classList.add("border-emerald-500/40", "bg-emerald-950/60", "text-emerald-200");
+            statusEl.textContent = `Heslo pro ${targetName} bylo úspěšně změněno na všech zařízeních.`;
+            statusEl.classList.remove("hidden");
+          }
+          showToast(`Heslo pro ${targetName} uloženo a synchronizováno.`, "success");
+        });
+
+        on("soundEnabledCheckbox", "change", async (e) => {
+          appState.soundEnabled = Boolean(e.target.checked);
+          await saveState({}, true);
+          renderAll();
+        });
+
+        on("testChimeBtn", "click", () => {
+          playDoubleChime();
+          showToast("Přehráno dvojité cinknutí.", "info");
+        });
+
+        on("exportJsonBtn", "click", () => {
+          const payload = {
+            exportedAt: new Date().toISOString(),
+            state: buildSharedCloudState(appState),
+            photos: photoMap,
+            passwords: passwordMap
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `taxi-dispecink-zaloha-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast("Záloha JSON byla stažena.", "success");
+        });
+
+        on("importJsonFileInput", "change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = async (ev) => {
+            try {
+              const raw = JSON.parse(String(ev.target?.result || ""));
+              const nextState = raw?.state || raw;
+              appState = parseStateObject(nextState, {
+                loggedInIds: appState.loggedInIds,
+                activeMemberId: appState.activeMemberId
+              });
+              await saveState({}, true);
+              if (raw?.photos && typeof raw.photos === "object") {
+                photoMap = raw.photos;
+                await savePhotoMap(photoMap, true);
+              }
+              if (raw?.passwords && typeof raw.passwords === "object") {
+                passwordMap = raw.passwords;
+                await savePasswordMap(passwordMap, true);
+              }
+              renderAll();
+              showToast("Záloha JSON byla úspěšně načtena.", "success");
+            } catch (err) {
+              showToast("Soubor JSON není platnou zálohou.", "error");
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = "";
+        });
+
+        setupAutocomplete({
+          inputId: "fromPlaceInput",
+          dropdownId: "fromSuggestDropdown",
+          statusId: "fromSuggestStatus",
+          onSelectCoords: (coords) => {
+            uiState.fromCoords = coords;
+          }
+        });
+
+        setupAutocomplete({
+          inputId: "toPlaceInput",
+          dropdownId: "toSuggestDropdown",
+          statusId: "toSuggestStatus",
+          onSelectCoords: (coords) => {
+            uiState.toCoords = coords;
+          }
+        });
+
+        on("orderDistanceKm", "input", () => {
+          const km = Math.max(0, Number(byId("orderDistanceKm")?.value) || 0);
+          const durInput = byId("orderDurationMin");
+          if (durInput) durInput.value = String(estimateDurationFromKm(km));
+        });
+
+        on("orderForm", "submit", async (e) => {
+          e.preventDefault();
+          const customerName = (byId("customerNameInput")?.value || "").trim();
+          const customerPhone = (byId("customerPhoneInput")?.value || "").trim();
+          const fromPlace = (byId("fromPlaceInput")?.value || "").trim();
+          const toPlace = (byId("toPlaceInput")?.value || "").trim();
+          const distanceKm = Math.max(0, Number(byId("orderDistanceKm")?.value) || 0);
+          const durationMin = Math.max(0, Number(byId("orderDurationMin")?.value) || 0);
+          const assignedDriver = byId("orderAssignedSelect")?.value || "";
+          const initialStatus = normalizeOrderStatus(byId("orderStatusSelect")?.value || "new");
+          const note = (byId("orderNoteInput")?.value || "").trim();
+          const errBox = byId("orderErrorBox");
+
+          if (!customerName) {
+            if (errBox) {
+              errBox.textContent = "Vyplňte prosím jméno zákazníka.";
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+          if (!fromPlace || !toPlace) {
+            if (errBox) {
+              errBox.textContent = "Vyplňte obě pole: Odkud i Kam.";
+              errBox.classList.remove("hidden");
+            }
+            return;
+          }
+
+          setHidden(errBox, true);
+
+          const roomId = appState.activeRoomId;
+          const roomOrders = getRoomOrders(roomId);
+          const nowTime = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+
+          const newOrder = {
+            id: "ord_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+            customerName,
+            customerPhone,
+            from: fromPlace,
+            to: toPlace,
+            distanceKm,
+            durationMin,
+            assignedDriver,
+            status: assignedDriver && initialStatus === "new" ? "assigned" : initialStatus,
+            note,
+            createdAtLabel: nowTime
+          };
+
+          roomOrders.unshift(newOrder);
+          appState.ordersByRoom[roomId] = roomOrders;
+
+          const fieldsToClear = [
+            "customerNameInput",
+            "customerPhoneInput",
+            "fromPlaceInput",
+            "toPlaceInput",
+            "orderDistanceKm",
+            "orderDurationMin",
+            "orderNoteInput"
+          ];
+          fieldsToClear.forEach((id) => {
+            const el = byId(id);
+            if (el) el.value = "";
+          });
+
+          const statusSel = byId("orderStatusSelect");
+          if (statusSel) statusSel.value = "new";
+
+          const calcLabel = byId("calcSourceLabel");
+          if (calcLabel) calcLabel.textContent = "Vyplňte Odkud a Kam";
+
+          uiState.fromCoords = null;
+          uiState.toCoords = null;
+
+          await saveState({ newOrderAdded: true }, true);
+          renderAll();
+          playDoubleChime();
+          showToast(`Nová zakázka: ${customerName} (${fromPlace} → ${toPlace})`, "success");
+        });
+
+        on("orderSearchInput", "input", (e) => {
+          uiState.searchQuery = e.target.value;
+          renderMetricsAndOrders(getAllOnlineMembers());
+        });
+
+        on("hideFinishedBtn", "click", (e) => {
+          uiState.hideFinished = !uiState.hideFinished;
+          e.currentTarget.classList.toggle("border-amber-400", uiState.hideFinished);
+          e.currentTarget.classList.toggle("text-amber-300", uiState.hideFinished);
+          renderMetricsAndOrders(getAllOnlineMembers());
+        });
+
+        if (broadcast) {
+          broadcast.onmessage = (ev) => {
+            const msg = ev.data || {};
+            if (msg.type === "state_updated") {
+              appState = loadState();
+              renderAll();
+              if (msg.payload && msg.payload.newOrderAdded) {
+                playDoubleChime();
+                showToast("Dorazila nová zakázka ze živé synchronizace!", "warning");
+              }
+            } else if (msg.type === "photos_updated") {
+              photoMap = loadPhotoMap();
+              renderAll();
+            } else if (msg.type === "passwords_updated") {
+              passwordMap = loadPasswordMap();
+            } else if (msg.type === "presence_updated") {
+              presenceMap = sanitizePresenceMap(loadPresenceMapLocal());
+              renderAll();
+            }
+          };
+        }
+
+        window.addEventListener("storage", (ev) => {
+          if (ev.key === STORAGE_KEYS.state) {
+            appState = loadState();
+            renderAll();
+          } else if (ev.key === STORAGE_KEYS.photos) {
+            photoMap = loadPhotoMap();
+            renderAll();
+          } else if (ev.key === STORAGE_KEYS.passwords) {
+            passwordMap = loadPasswordMap();
+          } else if (ev.key === STORAGE_KEYS.presence) {
+            presenceMap = sanitizePresenceMap(loadPresenceMapLocal());
+            renderAll();
+          }
+        });
+
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) {
+            publishLocalPresenceToCloud();
+            syncFromCloud();
+          }
+        });
+
+        const updateClock = () => {
+          const el = byId("liveClockDisplay");
+          if (el) {
+            el.textContent = new Date().toLocaleTimeString("cs-CZ");
+          }
+        };
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        setInterval(() => {
+          if (appState.loggedInIds.length > 0 && !document.hidden) {
+            publishLocalPresenceToCloud();
+          }
+        }, PRESENCE_HEARTBEAT_MS);
+
+        setInterval(() => {
+          syncFromCloud();
+        }, 2000);
+      }
+
+      bindEvents();
+      renderAll();
+      if (appState.loggedInIds.length > 0) {
+        publishLocalPresenceToCloud();
+      }
+      syncFromCloud({ initialBootstrap: true });
+    })();
+  </script>
+</body>
+</html>
