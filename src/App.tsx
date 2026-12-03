@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { APIProvider } from "@vis.gl/react-google-maps";
 import { X } from "lucide-react";
-import { PlacesLibraryBridge } from "./contexts/PlacesContext";
 import type {
   AppState,
   CloudSyncMode,
@@ -114,7 +112,6 @@ export default function App() {
   );
   const [cloudMode, setCloudMode] = useState<CloudSyncMode>("online");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const [quotaExceeded, setQuotaExceeded] = useState(false);
 
   const [gpsEnabled, setGpsEnabled] = useState<boolean>(() => loadInitialGpsPref());
   const [gpsStatus, setGpsStatus] = useState<GpsTrackingStatus>(() =>
@@ -470,12 +467,6 @@ export default function App() {
     [persistStateLocal, savePasswordMap, savePhotoMap, saveState, showToast]
   );
 
-  // Listen for Case A Google Maps quota exhaustion globally
-  useEffect(() => {
-    const onQuota = () => setQuotaExceeded(true);
-    window.addEventListener("gmp-quota-exceeded", onQuota);
-    return () => window.removeEventListener("gmp-quota-exceeded", onQuota);
-  }, []);
 
   // Live driver GPS location watch (explicit, revocable consent)
   const hasLoggedLocalDriver = appState.loggedInIds.length > 0;
@@ -1374,10 +1365,33 @@ export default function App() {
     );
   }
 
-  const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
+  return (
+    <div className="min-h-screen bg-[#090B0E] text-slate-100 flex flex-col">
+      <TopBar
+        rooms={appState.rooms}
+        activeRoomId={appState.activeRoomId}
+        activeMember={activeMember}
+        photoMap={photoMap}
+        isAdmin={isAdmin}
+        soundEnabled={appState.soundEnabled}
+        cloudMode={cloudMode}
+        onlineCount={onlineMembers.length}
+        onChangeRoom={handleChangeRoom}
+        onToggleSound={() => handleToggleSound()}
+        onOpenAddMember={() => setAddMemberModalOpen(true)}
+        onOpenAdmin={() => {
+          if (!isAdmin) {
+            showToast("Správu týmu a místností má pouze hlavní správce.", "warning");
+            return;
+          }
+          setAdminModalOpen(true);
+        }}
+        onOpenSettings={() => setSettingsModalOpen(true)}
+        onLogoutAll={handleLogoutAll}
+        onToggleMobileFleet={() => setMobileFleetOpen(true)}
+      />
 
-  const workspaceContent = (
-    <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1">
+      <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1">
         {/* Clean single-elevation operational telemetry strip */}
         <section
           aria-label="Přehled provozu"
@@ -1518,63 +1532,6 @@ export default function App() {
           </div>
         </div>
       </main>
-  );
-
-  return (
-    <div className="min-h-screen bg-[#090B0E] text-slate-100 flex flex-col">
-      {quotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
-          <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{" "}
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
-            >
-              maps developer site
-            </a>{" "}
-            for instructions to update your account.
-          </span>
-        </div>
-      )}
-
-      <TopBar
-        rooms={appState.rooms}
-        activeRoomId={appState.activeRoomId}
-        activeMember={activeMember}
-        photoMap={photoMap}
-        isAdmin={isAdmin}
-        soundEnabled={appState.soundEnabled}
-        cloudMode={cloudMode}
-        onlineCount={onlineMembers.length}
-        onChangeRoom={handleChangeRoom}
-        onToggleSound={() => handleToggleSound()}
-        onOpenAddMember={() => setAddMemberModalOpen(true)}
-        onOpenAdmin={() => {
-          if (!isAdmin) {
-            showToast("Správu týmu a místností má pouze hlavní správce.", "warning");
-            return;
-          }
-          setAdminModalOpen(true);
-        }}
-        onOpenSettings={() => setSettingsModalOpen(true)}
-        onLogoutAll={handleLogoutAll}
-        onToggleMobileFleet={() => setMobileFleetOpen(true)}
-      />
-
-      {mapsApiKey ? (
-        <APIProvider
-          apiKey={mapsApiKey}
-          language="cs"
-          region="CZ"
-          libraries={["marker", "routes", "places"]}
-        >
-          <PlacesLibraryBridge>{workspaceContent}</PlacesLibraryBridge>
-        </APIProvider>
-      ) : (
-        workspaceContent
-      )}
 
       {/* Mobile slide-over fleet drawer */}
       {mobileFleetOpen && (

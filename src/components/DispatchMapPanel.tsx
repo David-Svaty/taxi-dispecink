@@ -1,19 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  AdvancedMarker,
-  InfoWindow,
-  Map as GoogleMap,
-  Pin,
-  useAdvancedMarkerRef,
-  useMap,
-  useMapsLibrary,
-} from "@vis.gl/react-google-maps";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import {
   Crosshair,
+  Layers,
   LocateFixed,
   LocateOff,
-  MapPin,
-  Navigation,
   Route,
   X,
 } from "lucide-react";
@@ -33,6 +25,10 @@ import {
   getInitials,
   hasValidDriverLocation,
 } from "../utils/dispatchLogic";
+import {
+  computeFreeRoadRoute,
+  resolveCzechAddressCoords,
+} from "../services/firebaseSync";
 
 interface DispatchMapPanelProps {
   onlineMembers: OnlineMember[];
@@ -48,42 +44,41 @@ interface DispatchMapPanelProps {
   onRouteComputed?: (target: RoutePreviewTarget, summary: ComputedRouteSummary) => void;
 }
 
-const DEFAULT_CENTER: LatLngPoint = { lat: 50.7376, lng: 15.3048 }; // Tanvald
+type FreeMapStyle = "hybrid" | "roadmap";
+
+const DEFAULT_CENTER: [number, number] = [50.7376, 15.3048]; // Tanvald
 
 const STATUS_STYLE: Record<
   DriverStatus,
-  { label: string; ring: string; dot: string; badgeText: string }
+  { label: string; ring: string; dotClass: string; hex: string }
 > = {
   free: {
     label: "Volný",
     ring: "#34D399",
-    dot: "bg-emerald-400",
-    badgeText: "text-emerald-700 bg-emerald-100",
+    dotClass: "bg-emerald-400",
+    hex: "#047857",
   },
   busy: {
     label: "Na cestě",
     ring: "#FBBF24",
-    dot: "bg-amber-400",
-    badgeText: "text-amber-800 bg-amber-100",
+    dotClass: "bg-amber-400",
+    hex: "#B45309",
   },
   break: {
     label: "Pauza",
     ring: "#F43F5E",
-    dot: "bg-rose-500",
-    badgeText: "text-rose-700 bg-rose-100",
+    dotClass: "bg-rose-500",
+    hex: "#BE123C",
   },
 };
 
-function extractLatLng(pt: unknown): LatLngPoint | null {
-  if (!pt || typeof pt !== "object") return null;
-  const anyPt = pt as {
-    lat?: number | (() => number);
-    lng?: number | (() => number);
-  };
-  const lat = typeof anyPt.lat === "function" ? anyPt.lat() : Number(anyPt.lat);
-  const lng = typeof anyPt.lng === "function" ? anyPt.lng() : Number(anyPt.lng);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return { lat, lng };
+function escapeHtml(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function serializeRouteEndpoint(value: string | LatLngPoint): string {
@@ -94,485 +89,69 @@ function serializeRouteEndpoint(value: string | LatLngPoint): string {
   return "";
 }
 
-function isQuotaError(err: unknown): boolean {
-  const msg = String(
-    err instanceof Error ? `${err.name} ${err.message}` : JSON.stringify(err || "")
-  ).toUpperCase();
-  return (
-    msg.includes("OVER_QUERY_LIMIT") ||
-    msg.includes("RESOURCE_EXHAUSTED") ||
-    msg.includes("QUOTA") ||
-    msg.includes("429")
-  );
-}
-
-interface DriverMarkerProps {
-  member: OnlineMember;
-  photoUrl?: string;
-  isFocused: boolean;
-  isInfoOpen: boolean;
-  onOpenInfo: () => void;
-  onCloseInfo: () => void;
-}
-
-const DriverMapMarker: React.FC<DriverMarkerProps> = ({
-  member,
-  photoUrl,
-  isFocused,
-  isInfoOpen,
-  onOpenInfo,
-  onCloseInfo,
-}) => {
-  const [markerRef, marker] = useAdvancedMarkerRef();
-  const loc = member.location;
-  if (!hasValidDriverLocation(loc)) return null;
-
-  const st = STATUS_STYLE[member.status] || STATUS_STYLE.free;
+function buildDriverMarkerIcon(
+  driver: OnlineMember,
+  photoUrl: string | undefined,
+  isFocused: boolean
+): L.DivIcon {
+  const st = STATUS_STYLE[driver.status] || STATUS_STYLE.free;
+  const initials = escapeHtml(getInitials(driver.name));
+  const safeName = escapeHtml(driver.name);
+  const safePhoto = photoUrl && photoUrl.startsWith("data:image/") ? photoUrl : "";
   const headingDeg =
-    loc.heading !== null && loc.heading !== undefined && Number.isFinite(loc.heading)
-      ? Math.round(loc.heading)
+    driver.location?.heading !== null &&
+    driver.location?.heading !== undefined &&
+    Number.isFinite(driver.location.heading)
+      ? Math.round(driver.location.heading)
       : null;
 
-  return (
-    <>
-      <AdvancedMarker
-        ref={markerRef}
-        position={{ lat: loc.lat, lng: loc.lng }}
-        onClick={onOpenInfo}
-        title={`${member.name} · ${st.label}`}
-        zIndex={isFocused ? 50 : 25}
-      >
-        <div className="relative flex flex-col items-center -translate-y-1 cursor-pointer select-none">
-          <div
-            className="relative w-10 h-10 rounded-full bg-[#11141A] flex items-center justify-center shadow-lg transition-transform hover:scale-105"
-            style={{
-              border: `3px solid ${st.ring}`,
-              boxShadow: isFocused
-                ? `0 0 0 4px rgba(56, 189, 248, 0.35), 0 8px 20px rgba(0,0,0,0.5)`
-                : `0 6px 16px rgba(0,0,0,0.45)`,
-            }}
-          >
-            {photoUrl ? (
-              <img
-                src={photoUrl}
-                alt={member.name}
-                className="w-full h-full rounded-full object-cover"
-              />
-            ) : (
-              <span className="text-xs font-extrabold text-slate-100">
-                {getInitials(member.name)}
-              </span>
-            )}
-            <span
-              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#11141A] ${st.dot}`}
-            />
-          </div>
+  const avatarHtml = safePhoto
+    ? `<img src="${escapeHtml(safePhoto)}" alt="${safeName}" style="width:100%;height:100%;border-radius:9999px;object-fit:cover;display:block;" />`
+    : `<span style="font-size:12px;font-weight:800;color:#F8FAFC;line-height:1;">${initials}</span>`;
 
-          <div className="mt-1 px-2 py-0.5 rounded-md bg-[#090B0E]/95 border border-white/15 shadow-md flex items-center gap-1 whitespace-nowrap">
-            <span className="text-[11px] font-bold text-slate-100 leading-none">
-              {member.name}
-            </span>
-            {headingDeg !== null && (
-              <Navigation
-                className="w-2.5 h-2.5 text-amber-400 shrink-0"
-                style={{ transform: `rotate(${headingDeg}deg)` }}
-                aria-hidden="true"
-              />
-            )}
-          </div>
+  const arrowHtml =
+    headingDeg !== null
+      ? `<span style="display:inline-block;margin-left:4px;color:#FBBF24;font-size:10px;transform:rotate(${headingDeg}deg);">▲</span>`
+      : "";
+
+  const shadow = isFocused
+    ? "0 0 0 4px rgba(56,189,248,0.45), 0 8px 20px rgba(0,0,0,0.55)"
+    : "0 6px 16px rgba(0,0,0,0.5)";
+
+  return L.divIcon({
+    className: "",
+    iconSize: [96, 62],
+    iconAnchor: [48, 26],
+    popupAnchor: [0, -24],
+    html: `
+      <div style="display:flex;flex-direction:column;align-items:center;pointer-events:auto;">
+        <div style="position:relative;width:40px;height:40px;border-radius:9999px;background:#11141A;border:3px solid ${st.ring};box-shadow:${shadow};display:flex;align-items:center;justify-content:center;">
+          ${avatarHtml}
+          <span style="position:absolute;bottom:-2px;right:-2px;width:12px;height:12px;border-radius:9999px;background:${st.ring};border:2px solid #11141A;"></span>
         </div>
-      </AdvancedMarker>
-
-      {isInfoOpen && marker && (
-        <InfoWindow anchor={marker} maxWidth={250} onCloseClick={onCloseInfo}>
-          <div className="text-slate-900 space-y-1.5 py-0.5">
-            <div className="flex items-center justify-between gap-2">
-              <strong className="text-sm font-bold text-slate-950">{member.name}</strong>
-              <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${st.badgeText}`}>
-                {st.label}
-              </span>
-            </div>
-            <p className="text-xs text-slate-600">
-              {member.isLocal ? "Toto zařízení" : "Vzdálené zařízení"} ·{" "}
-              {member.roomName || DEFAULT_ROOM_NAME}
-            </p>
-            <p className="text-[11px] font-mono text-slate-700">
-              {loc.lat.toFixed(5)}, {loc.lng.toFixed(5)}
-              {loc.accuracy !== undefined ? ` (±${loc.accuracy} m)` : ""}
-            </p>
-            <p className="text-[11px] text-slate-500">
-              Poloha aktualizována: {formatLocationAgeLabel(loc.updatedAt)}
-            </p>
-          </div>
-        </InfoWindow>
-      )}
-    </>
-  );
-};
-
-interface FleetViewportControllerProps {
-  drivers: OnlineMember[];
-  focusedDriverId: string | null;
-  fitAllTrigger: number;
-  hasActiveRoute: boolean;
-}
-
-const FleetViewportController: React.FC<FleetViewportControllerProps> = ({
-  drivers,
-  focusedDriverId,
-  fitAllTrigger,
-  hasActiveRoute,
-}) => {
-  const map = useMap();
-  const hasAutoFittedRef = useRef(false);
-
-  useEffect(() => {
-    if (!map || !focusedDriverId) return;
-    const target = drivers.find((d) => d.id === focusedDriverId);
-    if (target && hasValidDriverLocation(target.location)) {
-      map.panTo({ lat: target.location.lat, lng: target.location.lng });
-      const currentZoom = map.getZoom() ?? 12;
-      if (currentZoom < 14) {
-        map.setZoom(14);
-      }
-    }
-  }, [map, focusedDriverId, drivers]);
-
-  useEffect(() => {
-    if (!map || drivers.length === 0) return;
-    if (fitAllTrigger === 0 && (hasAutoFittedRef.current || hasActiveRoute)) return;
-    if (typeof google === "undefined" || !google.maps?.LatLngBounds) return;
-
-    if (drivers.length === 1 && hasValidDriverLocation(drivers[0].location)) {
-      map.panTo({ lat: drivers[0].location.lat, lng: drivers[0].location.lng });
-      map.setZoom(13);
-      hasAutoFittedRef.current = true;
-      return;
-    }
-
-    const bounds = new google.maps.LatLngBounds();
-    let count = 0;
-    drivers.forEach((d) => {
-      if (hasValidDriverLocation(d.location)) {
-        bounds.extend({ lat: d.location.lat, lng: d.location.lng });
-        count += 1;
-      }
-    });
-    if (count > 0) {
-      map.fitBounds(bounds, 56);
-      hasAutoFittedRef.current = true;
-    }
-  }, [map, drivers, fitAllTrigger, hasActiveRoute]);
-
-  return null;
-};
-
-interface RouteUiState {
-  loading: boolean;
-  error: string | null;
-  summary: ComputedRouteSummary | null;
-}
-
-interface RoutePreviewLayerProps {
-  routePreview: RoutePreviewTarget;
-  onUiStateChange: (next: RouteUiState) => void;
-  onRouteComputed?: (target: RoutePreviewTarget, summary: ComputedRouteSummary) => void;
-}
-
-type ComputeRoutesPromise = ReturnType<typeof google.maps.routes.Route.computeRoutes>;
-
-const RoutePreviewLayer: React.FC<RoutePreviewLayerProps> = ({
-  routePreview,
-  onUiStateChange,
-  onRouteComputed,
-}) => {
-  const map = useMap();
-  const routesLib = useMapsLibrary("routes");
-  const placesLib = useMapsLibrary("places");
-
-  const polylinesRef = useRef<google.maps.Polyline[]>([]);
-  const lastFetchedKeyRef = useRef<string | null>(null);
-  const inFlightRef = useRef<{ key: string; promise: ComputeRoutesPromise } | null>(null);
-
-  const originRef = useRef(routePreview.origin);
-  const destinationRef = useRef(routePreview.destination);
-  const targetRef = useRef(routePreview);
-  const onUiStateChangeRef = useRef(onUiStateChange);
-  const onRouteComputedRef = useRef(onRouteComputed);
-
-  const [endpoints, setEndpoints] = useState<{
-    start: LatLngPoint | null;
-    end: LatLngPoint | null;
-  }>({ start: null, end: null });
-  const [openEndpointInfo, setOpenEndpointInfo] = useState<"origin" | "destination" | null>(null);
-  const [originMarkerRef, originMarker] = useAdvancedMarkerRef();
-  const [destMarkerRef, destMarker] = useAdvancedMarkerRef();
-
-  useEffect(() => {
-    originRef.current = routePreview.origin;
-    destinationRef.current = routePreview.destination;
-    targetRef.current = routePreview;
-    onUiStateChangeRef.current = onUiStateChange;
-    onRouteComputedRef.current = onRouteComputed;
+        <div style="margin-top:4px;padding:2px 7px;border-radius:6px;background:rgba(9,11,14,0.92);border:1px solid rgba(255,255,255,0.18);color:#F8FAFC;font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,0.45);">
+          ${safeName}${arrowHtml}
+        </div>
+      </div>
+    `,
   });
+}
 
-  const originKey = serializeRouteEndpoint(routePreview.origin);
-  const destinationKey = serializeRouteEndpoint(routePreview.destination);
-
-  useEffect(() => {
-    if (!originKey || !destinationKey) {
-      polylinesRef.current.forEach((p) => p.setMap(null));
-      polylinesRef.current = [];
-      lastFetchedKeyRef.current = null;
-      inFlightRef.current = null;
-      setEndpoints({ start: null, end: null });
-      onUiStateChangeRef.current({ loading: false, error: null, summary: null });
-      return;
-    }
-
-    if (!routesLib || !map) {
-      polylinesRef.current.forEach((p) => p.setMap(null));
-      return;
-    }
-
-    const requestKey = `${originKey}->${destinationKey}:DRIVING`;
-    if (lastFetchedKeyRef.current === requestKey) {
-      polylinesRef.current.forEach((p) => {
-        if (p.getMap() !== map) p.setMap(map);
-      });
-      return;
-    }
-
-    let cancelled = false;
-    const reusesInFlight = inFlightRef.current?.key === requestKey;
-    let activePromise: ComputeRoutesPromise;
-
-    const resolveEndpoint = async (
-      endpoint: string | LatLngPoint
-    ): Promise<string | LatLngPoint> => {
-      if (typeof endpoint !== "string") return endpoint;
-      const clean = endpoint.trim();
-      if (!clean) return clean;
-
-      if (placesLib?.Place?.searchByText) {
-        try {
-          const { places } = await placesLib.Place.searchByText({
-            textQuery: clean,
-            fields: ["location", "formattedAddress", "displayName"],
-            region: "cz",
-            language: "cs",
-            locationBias: { center: DEFAULT_CENTER, radius: 50000 },
-            maxResultCount: 1,
-          });
-          const loc = places?.[0]?.location;
-          if (loc) {
-            return { lat: loc.lat(), lng: loc.lng() };
-          }
-        } catch (err) {
-          if (isQuotaError(err)) {
-            window.dispatchEvent(new CustomEvent("gmp-quota-exceeded"));
-          }
-        }
-      }
-
-      const lower = clean.toLowerCase();
-      if (lower.includes("česk") || lower.includes("cesk") || lower.includes("czech")) {
-        return clean;
-      }
-      return `${clean}, Česká republika`;
-    };
-
-    if (reusesInFlight && inFlightRef.current) {
-      activePromise = inFlightRef.current.promise;
-    } else {
-      polylinesRef.current.forEach((p) => p.setMap(null));
-      polylinesRef.current = [];
-      lastFetchedKeyRef.current = null;
-      setEndpoints({ start: null, end: null });
-      setOpenEndpointInfo(null);
-
-      activePromise = Promise.all([
-        resolveEndpoint(originRef.current),
-        resolveEndpoint(destinationRef.current),
-      ]).then(([resolvedOrigin, resolvedDestination]) => {
-        const request: google.maps.routes.ComputeRoutesRequest = {
-          origin: resolvedOrigin,
-          destination: resolvedDestination,
-          travelMode: "DRIVING",
-          fields: ["path", "distanceMeters", "durationMillis", "viewport", "legs"],
-          language: "cs",
-          region: "CZ",
-        };
-        return routesLib.Route.computeRoutes(request);
-      });
-
-      inFlightRef.current = { key: requestKey, promise: activePromise };
-    }
-
-    onUiStateChangeRef.current({ loading: true, error: null, summary: null });
-
-    activePromise
-      .then(({ routes }) => {
-        if (cancelled) return;
-        if (inFlightRef.current?.key === requestKey) {
-          inFlightRef.current = null;
-        }
-        lastFetchedKeyRef.current = requestKey;
-
-        if (!routes || routes.length === 0) {
-          setEndpoints({ start: null, end: null });
-          onUiStateChangeRef.current({
-            loading: false,
-            error: "Trasu mezi zadanými místy se nepodařilo vyhledat.",
-            summary: null,
-          });
-          return;
-        }
-
-        const primaryRoute = routes[0];
-        const newPolylines = primaryRoute.createPolylines();
-        newPolylines.forEach((polyline: google.maps.Polyline) => {
-          polyline.setOptions({
-            strokeColor: "#FBBF24",
-            strokeWeight: 6,
-            strokeOpacity: 0.96,
-          });
-          polyline.setMap(map);
-        });
-        polylinesRef.current = newPolylines;
-
-        const pathPoints = primaryRoute.path || [];
-        const startPt =
-          pathPoints.length > 0
-            ? extractLatLng(pathPoints[0])
-            : extractLatLng(originRef.current);
-        const endPt =
-          pathPoints.length > 1
-            ? extractLatLng(pathPoints[pathPoints.length - 1])
-            : extractLatLng(destinationRef.current);
-        setEndpoints({ start: startPt, end: endPt });
-
-        if (primaryRoute.viewport) {
-          map.fitBounds(primaryRoute.viewport, 52);
-        }
-
-        const distanceMeters = primaryRoute.distanceMeters ?? 0;
-        const durationMillis = primaryRoute.durationMillis ?? 0;
-        const summary: ComputedRouteSummary = {
-          distanceMeters,
-          durationMillis,
-          distanceKm: Math.max(0.1, Math.round((distanceMeters / 1000) * 10) / 10),
-          durationMin: Math.max(1, Math.round(durationMillis / 60000)),
-          originCoords: startPt,
-          destinationCoords: endPt,
-        };
-
-        onUiStateChangeRef.current({
-          loading: false,
-          error: null,
-          summary,
-        });
-        onRouteComputedRef.current?.(targetRef.current, summary);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        if (inFlightRef.current?.key === requestKey) {
-          inFlightRef.current = null;
-        }
-        lastFetchedKeyRef.current = requestKey;
-        setEndpoints({ start: null, end: null });
-
-        if (isQuotaError(err)) {
-          window.dispatchEvent(new CustomEvent("gmp-quota-exceeded"));
-        }
-
-        onUiStateChangeRef.current({
-          loading: false,
-          error: "Nepodařilo se načíst trasu. Zkontrolujte zadanou adresu.",
-          summary: null,
-        });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [routesLib, placesLib, map, originKey, destinationKey]);
-
-  useEffect(() => {
-    return () => {
-      polylinesRef.current.forEach((p) => p.setMap(null));
-      polylinesRef.current = [];
-    };
-  }, []);
-
-  return (
-    <>
-      {endpoints.start && (
-        <AdvancedMarker
-          ref={originMarkerRef}
-          position={endpoints.start}
-          title={`Odkud: ${routePreview.originLabel}`}
-          onClick={() => setOpenEndpointInfo("origin")}
-          zIndex={40}
-        >
-          <Pin
-            background="#10B981"
-            borderColor="#047857"
-            glyphColor="#FFFFFF"
-            glyph="A"
-            scale={1.05}
-          />
-        </AdvancedMarker>
-      )}
-
-      {openEndpointInfo === "origin" && originMarker && (
-        <InfoWindow
-          anchor={originMarker}
-          maxWidth={240}
-          onCloseClick={() => setOpenEndpointInfo(null)}
-        >
-          <div className="text-slate-900 space-y-0.5">
-            <span className="text-[11px] font-bold text-emerald-700 uppercase">Odkud (A)</span>
-            <p className="text-xs font-semibold text-slate-900">{routePreview.originLabel}</p>
-          </div>
-        </InfoWindow>
-      )}
-
-      {endpoints.end && (
-        <AdvancedMarker
-          ref={destMarkerRef}
-          position={endpoints.end}
-          title={`Kam: ${routePreview.destinationLabel}`}
-          onClick={() => setOpenEndpointInfo("destination")}
-          zIndex={40}
-        >
-          <Pin
-            background="#0EA5E9"
-            borderColor="#0369A1"
-            glyphColor="#FFFFFF"
-            glyph="B"
-            scale={1.05}
-          />
-        </AdvancedMarker>
-      )}
-
-      {openEndpointInfo === "destination" && destMarker && (
-        <InfoWindow
-          anchor={destMarker}
-          maxWidth={240}
-          onCloseClick={() => setOpenEndpointInfo(null)}
-        >
-          <div className="text-slate-900 space-y-0.5">
-            <span className="text-[11px] font-bold text-sky-700 uppercase">Kam (B)</span>
-            <p className="text-xs font-semibold text-slate-900">
-              {routePreview.destinationLabel}
-            </p>
-          </div>
-        </InfoWindow>
-      )}
-    </>
-  );
-};
+function buildRoutePinIcon(letter: "A" | "B", bg: string, border: string): L.DivIcon {
+  return L.divIcon({
+    className: "",
+    iconSize: [30, 38],
+    iconAnchor: [15, 36],
+    popupAnchor: [0, -32],
+    html: `
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <div style="width:28px;height:28px;border-radius:9999px 9999px 9999px 0;transform:rotate(-45deg);background:${bg};border:2px solid ${border};box-shadow:0 4px 12px rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;">
+          <span style="transform:rotate(45deg);font-size:12px;font-weight:800;color:#FFFFFF;font-family:sans-serif;">${letter}</span>
+        </div>
+      </div>
+    `,
+  });
+}
 
 export const DispatchMapPanel: React.FC<DispatchMapPanelProps> = ({
   onlineMembers,
@@ -587,21 +166,32 @@ export const DispatchMapPanel: React.FC<DispatchMapPanelProps> = ({
   onClearRoutePreview,
   onRouteComputed,
 }) => {
-  const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
-  const [mapTypeId, setMapTypeId] = useState<string>("hybrid");
-  const [openDriverInfoId, setOpenDriverInfoId] = useState<string | null>(null);
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const baseLayerGroupRef = useRef<L.LayerGroup | null>(null);
+  const driverLayerGroupRef = useRef<L.LayerGroup | null>(null);
+  const routeLayerGroupRef = useRef<L.LayerGroup | null>(null);
+  const driverMarkersRef = useRef<Record<string, L.Marker>>({});
+  const hasAutoFittedRef = useRef(false);
+
+  const onFocusDriverRef = useRef(onFocusDriver);
+  onFocusDriverRef.current = onFocusDriver;
+  const onRouteComputedRef = useRef(onRouteComputed);
+  onRouteComputedRef.current = onRouteComputed;
+  const routePreviewRef = useRef(routePreview);
+  routePreviewRef.current = routePreview;
+
+  const [mapStyle, setMapStyle] = useState<FreeMapStyle>("hybrid");
   const [fitAllNonce, setFitAllNonce] = useState(0);
-  const [routeUiState, setRouteUiState] = useState<RouteUiState>({
+  const [routeUiState, setRouteUiState] = useState<{
+    loading: boolean;
+    error: string | null;
+    summary: ComputedRouteSummary | null;
+  }>({
     loading: false,
     error: null,
     summary: null,
   });
-
-  useEffect(() => {
-    if (!routePreview) {
-      setRouteUiState({ loading: false, error: null, summary: null });
-    }
-  }, [routePreview]);
 
   const driversWithGps = useMemo(
     () => onlineMembers.filter((m) => hasValidDriverLocation(m.location)),
@@ -615,6 +205,279 @@ export const DispatchMapPanel: React.FC<DispatchMapPanelProps> = ({
     if (gpsStatus === "unavailable") return "GPS nedostupné";
     return "Moje GPS živě";
   }, [gpsEnabled, gpsStatus]);
+
+  // Initialize Leaflet map once
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    const map = L.map(mapContainerRef.current, {
+      center: DEFAULT_CENTER,
+      zoom: 12,
+      zoomControl: true,
+      attributionControl: true,
+    });
+
+    const baseGroup = L.layerGroup().addTo(map);
+    const routeGroup = L.layerGroup().addTo(map);
+    const driverGroup = L.layerGroup().addTo(map);
+
+    mapRef.current = map;
+    baseLayerGroupRef.current = baseGroup;
+    routeLayerGroupRef.current = routeGroup;
+    driverLayerGroupRef.current = driverGroup;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      baseLayerGroupRef.current = null;
+      routeLayerGroupRef.current = null;
+      driverLayerGroupRef.current = null;
+      driverMarkersRef.current = {};
+    };
+  }, []);
+
+  // Switch between default Satellite (with labels) and Classic OSM map
+  useEffect(() => {
+    const group = baseLayerGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    if (mapStyle === "hybrid") {
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        {
+          maxZoom: 19,
+          attribution: "Esri, Maxar",
+        }
+      ).addTo(group);
+
+      L.tileLayer(
+        "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+        {
+          maxZoom: 19,
+          opacity: 0.72,
+        }
+      ).addTo(group);
+
+      L.tileLayer(
+        "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+        {
+          maxZoom: 19,
+          attribution: "Esri",
+        }
+      ).addTo(group);
+    } else {
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "© OpenStreetMap",
+      }).addTo(group);
+    }
+  }, [mapStyle]);
+
+  // Render & update driver GPS markers
+  useEffect(() => {
+    const map = mapRef.current;
+    const driverGroup = driverLayerGroupRef.current;
+    if (!map || !driverGroup) return;
+
+    driverGroup.clearLayers();
+    driverMarkersRef.current = {};
+
+    driversWithGps.forEach((driver) => {
+      const loc = driver.location;
+      if (!hasValidDriverLocation(loc)) return;
+
+      const st = STATUS_STYLE[driver.status] || STATUS_STYLE.free;
+      const marker = L.marker([loc.lat, loc.lng], {
+        icon: buildDriverMarkerIcon(driver, photoMap[driver.id], focusedDriverId === driver.id),
+        zIndexOffset: focusedDriverId === driver.id ? 600 : 250,
+      });
+
+      const popupHtml = `
+        <div style="font-family:sans-serif;min-width:170px;color:#0F172A;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+            <strong style="font-size:13px;">${escapeHtml(driver.name)}</strong>
+            <span style="font-size:11px;font-weight:700;color:${st.hex};">${escapeHtml(st.label)}</span>
+          </div>
+          <div style="font-size:11px;color:#475569;margin-bottom:4px;">
+            ${driver.isLocal ? "Toto zařízení" : "Vzdálené zařízení"} · ${escapeHtml(
+              driver.roomName || DEFAULT_ROOM_NAME
+            )}
+          </div>
+          <div style="font-size:11px;font-family:monospace;color:#334155;">
+            ${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}${
+              loc.accuracy !== undefined ? ` (±${loc.accuracy} m)` : ""
+            }
+          </div>
+          <div style="font-size:11px;color:#64748B;margin-top:3px;">
+            Aktualizováno: ${escapeHtml(formatLocationAgeLabel(loc.updatedAt))}
+          </div>
+        </div>
+      `;
+
+      marker.bindPopup(popupHtml);
+      marker.on("click", () => {
+        onFocusDriverRef.current(driver.id);
+      });
+      marker.addTo(driverGroup);
+      driverMarkersRef.current[driver.id] = marker;
+    });
+  }, [driversWithGps, photoMap, focusedDriverId]);
+
+  // Pan to focused driver
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !focusedDriverId) return;
+    const target = driversWithGps.find((d) => d.id === focusedDriverId);
+    if (target && hasValidDriverLocation(target.location)) {
+      map.setView([target.location.lat, target.location.lng], Math.max(map.getZoom(), 14), {
+        animate: true,
+      });
+      driverMarkersRef.current[focusedDriverId]?.openPopup();
+    }
+  }, [focusedDriverId, driversWithGps]);
+
+  // Fit all online drivers initially or when user clicks "Celá flotila"
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || driversWithGps.length === 0) return;
+    if (fitAllNonce === 0 && (hasAutoFittedRef.current || routePreview)) return;
+
+    if (driversWithGps.length === 1 && hasValidDriverLocation(driversWithGps[0].location)) {
+      map.setView([driversWithGps[0].location.lat, driversWithGps[0].location.lng], 13, {
+        animate: true,
+      });
+      hasAutoFittedRef.current = true;
+      return;
+    }
+
+    const bounds = L.latLngBounds(
+      driversWithGps
+        .filter((d) => hasValidDriverLocation(d.location))
+        .map((d) => [d.location!.lat, d.location!.lng] as [number, number])
+    );
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [52, 52], maxZoom: 15 });
+      hasAutoFittedRef.current = true;
+    }
+  }, [driversWithGps, fitAllNonce, routePreview]);
+
+  // Compute and draw live route preview (Odkud -> Kam) via free geocoder + OSRM
+  const originKey = routePreview ? serializeRouteEndpoint(routePreview.origin) : "";
+  const destinationKey = routePreview ? serializeRouteEndpoint(routePreview.destination) : "";
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const routeGroup = routeLayerGroupRef.current;
+    const currentPreview = routePreviewRef.current;
+
+    if (!currentPreview || !originKey || !destinationKey) {
+      routeGroup?.clearLayers();
+      setRouteUiState({ loading: false, error: null, summary: null });
+      return;
+    }
+
+    let cancelled = false;
+    setRouteUiState({ loading: true, error: null, summary: null });
+
+    (async () => {
+      try {
+        const [startPt, endPt] = await Promise.all([
+          resolveCzechAddressCoords(currentPreview.origin),
+          resolveCzechAddressCoords(currentPreview.destination),
+        ]);
+
+        if (cancelled) return;
+        if (!startPt || !endPt) {
+          routeGroup?.clearLayers();
+          setRouteUiState({
+            loading: false,
+            error: "Zadanou adresu se v ČR nepodařilo najít. Zkuste doplnit město.",
+            summary: null,
+          });
+          return;
+        }
+
+        const routeResult = await computeFreeRoadRoute(startPt, endPt);
+        if (cancelled) return;
+
+        if (routeGroup && map) {
+          routeGroup.clearLayers();
+          const latLngs = routeResult.path.map((p) => [p.lat, p.lng] as [number, number]);
+
+          // Dark contrast halo beneath amber route line for crisp visibility on satellite imagery
+          L.polyline(latLngs, {
+            color: "#090B0E",
+            weight: 8,
+            opacity: 0.72,
+          }).addTo(routeGroup);
+
+          const routeLine = L.polyline(latLngs, {
+            color: "#FBBF24",
+            weight: 5,
+            opacity: 0.98,
+          }).addTo(routeGroup);
+
+          const markerA = L.marker([startPt.lat, startPt.lng], {
+            icon: buildRoutePinIcon("A", "#10B981", "#047857"),
+            zIndexOffset: 450,
+          }).bindPopup(
+            `<div style="font-family:sans-serif;color:#0F172A;"><strong style="color:#047857;font-size:11px;">ODKUD (A)</strong><div style="font-size:12px;font-weight:600;margin-top:2px;">${escapeHtml(
+              currentPreview.originLabel
+            )}</div></div>`
+          );
+
+          const markerB = L.marker([endPt.lat, endPt.lng], {
+            icon: buildRoutePinIcon("B", "#0EA5E9", "#0369A1"),
+            zIndexOffset: 450,
+          }).bindPopup(
+            `<div style="font-family:sans-serif;color:#0F172A;"><strong style="color:#0369A1;font-size:11px;">KAM (B)</strong><div style="font-size:12px;font-weight:600;margin-top:2px;">${escapeHtml(
+              currentPreview.destinationLabel
+            )}</div></div>`
+          );
+
+          markerA.addTo(routeGroup);
+          markerB.addTo(routeGroup);
+
+          const bounds = routeLine.getBounds().extend([startPt.lat, startPt.lng]).extend([
+            endPt.lat,
+            endPt.lng,
+          ]);
+          if (bounds.isValid()) {
+            map.fitBounds(bounds, { padding: [46, 46], maxZoom: 15 });
+          }
+        }
+
+        const summary: ComputedRouteSummary = {
+          distanceMeters: routeResult.distanceMeters,
+          durationMillis: routeResult.durationMillis,
+          distanceKm: routeResult.distanceKm,
+          durationMin: routeResult.durationMin,
+          originCoords: startPt,
+          destinationCoords: endPt,
+        };
+
+        setRouteUiState({
+          loading: false,
+          error: null,
+          summary,
+        });
+        onRouteComputedRef.current?.(currentPreview, summary);
+      } catch {
+        if (cancelled) return;
+        routeGroup?.clearLayers();
+        setRouteUiState({
+          loading: false,
+          error: "Nepodařilo se načíst trasu. Zkontrolujte zadanou adresu.",
+          summary: null,
+        });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [originKey, destinationKey]);
 
   return (
     <section
@@ -690,7 +553,6 @@ export const DispatchMapPanel: React.FC<DispatchMapPanelProps> = ({
                 onClick={() => {
                   if (!hasLoc) return;
                   onFocusDriver(driver.id);
-                  setOpenDriverInfoId(driver.id);
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   hasLoc
@@ -700,7 +562,9 @@ export const DispatchMapPanel: React.FC<DispatchMapPanelProps> = ({
                     : "border-white/[0.05] bg-[#0D1015]/60 text-slate-500 cursor-not-allowed"
                 }`}
               >
-                <span className={`w-1.5 h-1.5 rounded-full ${hasLoc ? st.dot : "bg-slate-600"}`} />
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${hasLoc ? st.dotClass : "bg-slate-600"}`}
+                />
                 <span>{driver.name}</span>
                 <span className="font-mono text-[10px] text-slate-400">
                   {hasLoc && driver.location
@@ -713,66 +577,42 @@ export const DispatchMapPanel: React.FC<DispatchMapPanelProps> = ({
         </div>
       )}
 
-      {/* Map canvas with explicit CSS height */}
+      {/* Map canvas with Satellite / Classic toggle */}
       <div className="h-[340px] sm:h-[400px] w-full rounded-xl overflow-hidden border border-white/[0.08] bg-[#0B0E14] relative">
-        {mapsApiKey ? (
-          <GoogleMap
-            defaultCenter={DEFAULT_CENTER}
-            defaultZoom={12}
-            mapId="DEMO_MAP_ID"
-            mapTypeId={mapTypeId}
-            onMapTypeIdChanged={(ev) => {
-              const next = ev.map.getMapTypeId();
-              if (next) setMapTypeId(next);
-            }}
-            internalUsageAttributionIds={["gmp_mcp_codeassist_v1_aistudio"]}
-            gestureHandling="greedy"
-            streetViewControl={false}
-            mapTypeControl={true}
-            fullscreenControl={true}
-            className="w-full h-full"
+        <div
+          ref={mapContainerRef}
+          data-testid="leaflet-map-canvas"
+          className="w-full h-full z-0"
+        />
+
+        {/* Map layer switcher (defaults to Satellite with labels) */}
+        <div className="absolute top-3 right-3 z-[400] inline-flex items-center rounded-xl border border-white/15 bg-[#090B0E]/90 p-1 shadow-lg backdrop-blur-sm">
+          <Layers className="w-3.5 h-3.5 text-amber-400 ml-1.5 mr-1 shrink-0" />
+          <button
+            type="button"
+            data-testid="map-type-hybrid"
+            onClick={() => setMapStyle("hybrid")}
+            className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+              mapStyle === "hybrid"
+                ? "bg-amber-400 text-slate-950"
+                : "text-slate-300 hover:text-white"
+            }`}
           >
-            <FleetViewportController
-              drivers={driversWithGps}
-              focusedDriverId={focusedDriverId}
-              fitAllTrigger={fitAllNonce}
-              hasActiveRoute={Boolean(routePreview)}
-            />
-
-            {driversWithGps.map((driver) => (
-              <DriverMapMarker
-                key={driver.id}
-                member={driver}
-                photoUrl={photoMap[driver.id]}
-                isFocused={focusedDriverId === driver.id}
-                isInfoOpen={openDriverInfoId === driver.id}
-                onOpenInfo={() => {
-                  onFocusDriver(driver.id);
-                  setOpenDriverInfoId(driver.id);
-                }}
-                onCloseInfo={() => setOpenDriverInfoId(null)}
-              />
-            ))}
-
-            {routePreview && (
-              <RoutePreviewLayer
-                routePreview={routePreview}
-                onUiStateChange={setRouteUiState}
-                onRouteComputed={onRouteComputed}
-              />
-            )}
-          </GoogleMap>
-        ) : (
-          <div className="h-full w-full flex flex-col items-center justify-center p-6 text-center space-y-2">
-            <MapPin className="w-8 h-8 text-amber-400" />
-            <p className="text-sm font-bold text-slate-200">
-              Klíč Google Maps API není nakonfigurován
-            </p>
-            <p className="text-xs text-slate-400 max-w-md">
-              Přidejte proměnnou prostředí VITE_GOOGLE_MAPS_API_KEY pro zobrazení interaktivní mapy flotily a náhledu trasy.
-            </p>
-          </div>
-        )}
+            Satelitní
+          </button>
+          <button
+            type="button"
+            data-testid="map-type-roadmap"
+            onClick={() => setMapStyle("roadmap")}
+            className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+              mapStyle === "roadmap"
+                ? "bg-amber-400 text-slate-950"
+                : "text-slate-300 hover:text-white"
+            }`}
+          >
+            Mapa
+          </button>
+        </div>
       </div>
 
       {/* Route Preview Summary Strip */}

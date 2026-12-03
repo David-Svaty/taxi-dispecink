@@ -5,6 +5,7 @@ import type {
   LatLngPoint,
   OnlineMember,
   OrderStatus,
+  PlaceSuggestion,
 } from "../types/dispatch";
 import {
   estimateDurationFromKm,
@@ -12,7 +13,6 @@ import {
   haversineKm,
 } from "../utils/dispatchLogic";
 import { searchRemotePlaces } from "../services/firebaseSync";
-import { useGooglePlacesLibrary } from "../contexts/PlacesContext";
 
 interface OrderFormProps {
   onlineMembers: OnlineMember[];
@@ -44,34 +44,6 @@ interface OrderFormProps {
   }) => Promise<void>;
 }
 
-interface SuggestionEntry {
-  id: string;
-  label: string;
-  sub: string;
-  source: string;
-  prediction?: google.maps.places.PlacePrediction;
-  fallbackLat?: number;
-  fallbackLon?: number;
-}
-
-const DEFAULT_BIAS_CENTER: LatLngPoint = { lat: 50.7376, lng: 15.3048 }; // Tanvald / Jizerské hory
-
-function cleanCzechPlaceLabel(raw: string): string {
-  return raw.replace(/,\s*(Česko|Czechia|Česká republika)$/i, "").trim();
-}
-
-function isPlacesQuotaError(err: unknown): boolean {
-  const msg = String(
-    err instanceof Error ? `${err.name} ${err.message}` : JSON.stringify(err || "")
-  ).toUpperCase();
-  return (
-    msg.includes("OVER_QUERY_LIMIT") ||
-    msg.includes("RESOURCE_EXHAUSTED") ||
-    msg.includes("QUOTA") ||
-    msg.includes("429")
-  );
-}
-
 interface AutocompleteFieldProps {
   id: string;
   label: string;
@@ -91,14 +63,12 @@ const AutocompleteField: React.FC<AutocompleteFieldProps> = ({
   onChangeValue,
   onSelectCoords,
 }) => {
-  const placesLib = useGooglePlacesLibrary();
-  const [suggestions, setSuggestions] = useState<SuggestionEntry[]>([]);
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [statusText, setStatusText] = useState("Našeptávač připraven");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const isFocusedRef = useRef(false);
   const dismissedRef = useRef(false);
   const latestQueryRef = useRef(value);
@@ -120,102 +90,13 @@ const AutocompleteField: React.FC<AutocompleteFieldProps> = ({
     };
   }, []);
 
-  const fetchSuggestions = async (query: string): Promise<SuggestionEntry[]> => {
-    if (placesLib?.AutocompleteSuggestion && placesLib?.AutocompleteSessionToken) {
-      try {
-        if (!sessionTokenRef.current) {
-          sessionTokenRef.current = new placesLib.AutocompleteSessionToken();
-        }
-        const request: google.maps.places.AutocompleteRequest = {
-          input: query,
-          sessionToken: sessionTokenRef.current,
-          includedRegionCodes: ["cz"],
-          language: "cs",
-          region: "cz",
-          locationBias: {
-            center: DEFAULT_BIAS_CENTER,
-            radius: 50000,
-          },
-        };
-
-        const response =
-          await placesLib.AutocompleteSuggestion.fetchAutocompleteSuggestions(request);
-
-        const mapped: SuggestionEntry[] = [];
-        for (let i = 0; i < (response.suggestions || []).length; i += 1) {
-          const pred = response.suggestions[i]?.placePrediction;
-          if (!pred) continue;
-          const rawFull = pred.text?.text || pred.mainText?.text || "";
-          const cleanLabel = cleanCzechPlaceLabel(rawFull) || pred.mainText?.text || rawFull;
-          const rawSub = pred.secondaryText?.text || "";
-          const cleanSub = cleanCzechPlaceLabel(rawSub) || "Česká republika";
-          if (!cleanLabel) continue;
-          mapped.push({
-            id: pred.placeId || `gp_${i}_${cleanLabel}`,
-            label: cleanLabel,
-            sub: cleanSub,
-            source: "Google",
-            prediction: pred,
-          });
-        }
-        if (mapped.length > 0) {
-          return mapped;
-        }
-      } catch (err) {
-        if (isPlacesQuotaError(err)) {
-          window.dispatchEvent(new CustomEvent("gmp-quota-exceeded"));
-        }
-      }
-    }
-
-    const fallbackResults = await searchRemotePlaces(query);
-    return fallbackResults.map((item, idx) => ({
-      id: `fb_${idx}_${item.label}`,
-      label: item.label,
-      sub: item.sub,
-      source: item.source,
-      fallbackLat: item.lat,
-      fallbackLon: item.lon,
-    }));
-  };
-
-  const chooseItem = async (item: SuggestionEntry) => {
+  const chooseItem = (item: PlaceSuggestion) => {
     dismissedRef.current = true;
     setOpen(false);
     setActiveIndex(-1);
     onChangeValue(item.label);
-
-    if (item.prediction) {
-      setStatusText("Načítám souřadnice…");
-      try {
-        const place = item.prediction.toPlace();
-        await place.fetchFields({
-          fields: ["location", "formattedAddress", "displayName"],
-        });
-        sessionTokenRef.current = null;
-        if (place.location) {
-          onSelectCoords({
-            lat: place.location.lat(),
-            lon: place.location.lng(),
-          });
-          setStatusText("Vybráno (Google)");
-          return;
-        }
-      } catch (err) {
-        sessionTokenRef.current = null;
-        if (isPlacesQuotaError(err)) {
-          window.dispatchEvent(new CustomEvent("gmp-quota-exceeded"));
-        }
-      }
-      onSelectCoords(null);
-      setStatusText("Vybráno");
-      return;
-    }
-
-    if (item.fallbackLat !== undefined && item.fallbackLon !== undefined) {
-      onSelectCoords({ lat: item.fallbackLat, lon: item.fallbackLon });
-      setStatusText(`Vybráno (${item.source})`);
-    }
+    onSelectCoords({ lat: item.lat, lon: item.lon });
+    setStatusText(`Vybráno (${item.source})`);
   };
 
   const handleInput = (nextVal: string) => {
@@ -235,7 +116,7 @@ const AutocompleteField: React.FC<AutocompleteFieldProps> = ({
 
     setStatusText("Hledám adresy…");
     timerRef.current = setTimeout(async () => {
-      const results = await fetchSuggestions(q);
+      const results = await searchRemotePlaces(q);
       if (latestQueryRef.current.trim() !== q) {
         return;
       }
@@ -256,7 +137,7 @@ const AutocompleteField: React.FC<AutocompleteFieldProps> = ({
     if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
     const q = value.trim();
     if (q.length >= 2) {
-      const results = await fetchSuggestions(q);
+      const results = await searchRemotePlaces(q);
       if (isFocusedRef.current && !dismissedRef.current && latestQueryRef.current.trim() === q) {
         setSuggestions(results);
         setOpen(results.length > 0);
@@ -294,7 +175,7 @@ const AutocompleteField: React.FC<AutocompleteFieldProps> = ({
       setActiveIndex((prev) => (prev - 1 + suggestions.length) % suggestions.length);
     } else if (e.key === "Enter" && activeIndex >= 0 && suggestions[activeIndex]) {
       e.preventDefault();
-      void chooseItem(suggestions[activeIndex]);
+      chooseItem(suggestions[activeIndex]);
     }
   };
 
@@ -342,13 +223,13 @@ const AutocompleteField: React.FC<AutocompleteFieldProps> = ({
         >
           {suggestions.map((item, idx) => (
             <button
-              key={item.id}
+              key={`${item.label}-${idx}`}
               type="button"
               role="option"
               aria-selected={idx === activeIndex}
               onMouseDown={(e) => {
                 e.preventDefault();
-                void chooseItem(item);
+                chooseItem(item);
               }}
               className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                 idx === activeIndex ? "bg-[#1C212C]" : "hover:bg-[#171B23]"
@@ -416,7 +297,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     if (matchingComputedSummary) {
       setDistanceKm(matchingComputedSummary.distanceKm.toFixed(1));
       setDurationMin(String(matchingComputedSummary.durationMin));
-      setCalcSource("Google Maps trasa");
+      setCalcSource("Silniční trasa");
     }
   }, [matchingComputedSummary]);
 
